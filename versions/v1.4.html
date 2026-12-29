@@ -943,6 +943,7 @@ function enterWorld() {
 function pauseGame() {
   if (!started || paused) return;
   paused = true;
+  pointerWasLocked = false;
   document.body.classList.remove('playing');
   document.body.classList.add('paused');
   $('pauseMenu').classList.remove('hidden');
@@ -985,9 +986,9 @@ document.addEventListener('pointerlockchange', function () {
     pointerWasLocked = true;
     return;
   }
-  if (pointerWasLocked && !paused) {
+  if (pointerWasLocked) {
     pointerWasLocked = false;
-    pauseGame();
+    if (!paused) pauseGame();
   }
 });
 document.addEventListener('pointerlockerror', function () {
