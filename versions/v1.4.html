@@ -497,14 +497,14 @@ function chunkIsInRenderRange(cx, cz) {
 function scheduleChunkBuilds() {
   if (chunkBuildScheduled || chunkBuildQueue.length === 0) return;
   chunkBuildScheduled = true;
-  setTimeout(processChunkBuildQueue, 0);
+  setTimeout(processChunkBuildQueue, 32);
 }
 function processChunkBuildQueue() {
   chunkBuildScheduled = false;
   const startedAt = performance.now();
   let builtCount = 0;
-  // Small time slices keep the menu and gameplay responsive while chunks stream in.
-  while (chunkBuildQueue.length && builtCount < 2 && performance.now() - startedAt < 5) {
+  // Build one chunk per idle slice so background streaming does not stall player input.
+  while (chunkBuildQueue.length && builtCount < 1 && performance.now() - startedAt < 4) {
     const entry = chunkBuildQueue.shift();
     const id = chunkId(entry.cx, entry.cz);
     queuedChunkIds.delete(id);
