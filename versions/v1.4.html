@@ -625,6 +625,7 @@ let yaw = 0;
 let pitch = 0;
 let started = false;
 let paused = false;
+let pointerWasLocked = false;
 let menuOrbitAngle = 0;
 const menuOrbitTarget = new THREE.Vector3(0, 5, 0);
 let menuAudio = null;
@@ -915,6 +916,7 @@ function enterWorld() {
   if (started) return;
   started = true;
   paused = false;
+  pointerWasLocked = false;
   $('start').classList.add('hidden');
   $('pauseMenu').classList.add('hidden');
   document.body.classList.remove('paused');
@@ -964,6 +966,7 @@ function resumeGame() {
 function backToMenu() {
   started = false;
   paused = false;
+  pointerWasLocked = false;
   document.body.classList.remove('playing', 'paused');
   $('pauseMenu').classList.add('hidden');
   $('settingsOverlay').classList.add('hidden');
@@ -977,7 +980,15 @@ $('resumeGame').addEventListener('click', resumeGame);
 $('backToMenu').addEventListener('click', backToMenu);
 
 document.addEventListener('pointerlockchange', function () {
-  if (started && !TOUCH && document.pointerLockElement !== renderer.domElement) pauseGame();
+  if (!started || TOUCH) return;
+  if (document.pointerLockElement === renderer.domElement) {
+    pointerWasLocked = true;
+    return;
+  }
+  if (pointerWasLocked && !paused) {
+    pointerWasLocked = false;
+    pauseGame();
+  }
 });
 document.addEventListener('pointerlockerror', function () {
   if (started && !TOUCH) showToast('Pointer Lock tidak tersedia di browser ini');
