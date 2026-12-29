@@ -218,6 +218,9 @@ const worldVoxels = new Map();
 const surfaceHeights = new Int16Array(MAP_SIZE * MAP_SIZE);
 surfaceHeights.fill(-1);
 const chunkMeshes = new Map();
+const chunkBuildQueue = [];
+const queuedChunkIds = new Set();
+let chunkBuildScheduled = false;
 let visibleChunkCount = 0;
 let exposedFaceCount = 0;
 
@@ -419,17 +422,14 @@ function chunkGeometry(cx, cz) {
     const bucket = buckets[materialIndex];
     if (bucket.indices.length === 0) continue;
     const vertexOffset = positions.length / 3;
-    const indexStart = indices.length;
     positions.push(...bucket.positions);
     normals.push(...bucket.normals);
     uvs.push(...bucket.uvs);
     for (let i = 0; i < bucket.indices.length; i++) {
       indices.push(bucket.indices[i] + vertexOffset);
     }
-    geometryGroupAddPlaceholder();
     faceCount += bucket.indices.length / 6;
   }
-  function geometryGroupAddPlaceholder() {}
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
@@ -486,28 +486,80 @@ function rebuildChunksAround(x, z) {
     rebuildChunk(parts[0], parts[1]);
   });
 }
+function chunkIsInRenderRange(cx, cz) {
+  const centerX = cx * CHUNK_SIZE - HALF + CHUNK_SIZE / 2;
+  const centerZ = cz * CHUNK_SIZE - HALF + CHUNK_SIZE / 2;
+  const dx = centerX - player.x;
+  const dz = centerZ - player.z;
+  const radius = renderDistanceChunks * CHUNK_SIZE + CHUNK_SIZE * 0.72;
+  return dx * dx + dz * dz <= radius * radius;
+}
+function scheduleChunkBuilds() {
+  if (chunkBuildScheduled || chunkBuildQueue.length === 0) return;
+  chunkBuildScheduled = true;
+  setTimeout(processChunkBuildQueue, 0);
+}
+function processChunkBuildQueue() {
+  chunkBuildScheduled = false;
+  const startedAt = performance.now();
+  let builtCount = 0;
+  // Small time slices keep the menu and gameplay responsive while chunks stream in.
+  while (chunkBuildQueue.length && builtCount < 2 && performance.now() - startedAt < 5) {
+    const entry = chunkBuildQueue.shift();
+    const id = chunkId(entry.cx, entry.cz);
+    queuedChunkIds.delete(id);
+    if (!chunkMeshes.has(id) && chunkIsInRenderRange(entry.cx, entry.cz)) {
+      rebuildChunk(entry.cx, entry.cz);
+      const chunk = chunkMeshes.get(id);
+      if (chunk) {
+        chunk.mesh.visible = true;
+        visibleChunkCount++;
+      }
+    }
+    builtCount++;
+  }
+  if (chunkBuildQueue.length) scheduleChunkBuilds();
+}
+function queueChunk(cx, cz) {
+  if (cx < 0 || cz < 0 || cx >= CHUNK_AXIS || cz >= CHUNK_AXIS) return;
+  const id = chunkId(cx, cz);
+  if (chunkMeshes.has(id) || queuedChunkIds.has(id)) return;
+  queuedChunkIds.add(id);
+  chunkBuildQueue.push({ cx: cx, cz: cz });
+}
 function createChunkWorld() {
-  for (let cz = 0; cz < CHUNK_AXIS; cz++) {
-    for (let cx = 0; cx < CHUNK_AXIS; cx++) rebuildChunk(cx, cz);
+  const center = chunkCoords(0, 0);
+  // Build a small spawn neighborhood immediately for a fast first frame.
+  for (let dz = -1; dz <= 1; dz++) {
+    for (let dx = -1; dx <= 1; dx++) rebuildChunk(center.x + dx, center.z + dz);
   }
 }
 createChunkWorld();
 
 function updateChunkVisibility() {
-  const playerChunk = chunkCoords(player.x, player.z);
-  const radius = renderDistanceChunks * CHUNK_SIZE + CHUNK_SIZE * 0.72;
-  const radiusSquared = radius * radius;
+  const candidates = [];
   let count = 0;
-  for (const chunk of chunkMeshes.values()) {
-    const centerX = chunk.cx * CHUNK_SIZE - HALF + CHUNK_SIZE / 2;
-    const centerZ = chunk.cz * CHUNK_SIZE - HALF + CHUNK_SIZE / 2;
-    const dx = centerX - player.x;
-    const dz = centerZ - player.z;
-    const inRange = dx * dx + dz * dz <= radiusSquared;
-    chunk.mesh.visible = inRange;
-    if (inRange) count++;
+  for (let cz = 0; cz < CHUNK_AXIS; cz++) {
+    for (let cx = 0; cx < CHUNK_AXIS; cx++) {
+      const id = chunkId(cx, cz);
+      const visible = chunkIsInRenderRange(cx, cz);
+      const chunk = chunkMeshes.get(id);
+      if (chunk) {
+        chunk.mesh.visible = visible;
+        if (visible) count++;
+      } else if (visible && !queuedChunkIds.has(id)) {
+        const centerX = cx * CHUNK_SIZE - HALF + CHUNK_SIZE / 2;
+        const centerZ = cz * CHUNK_SIZE - HALF + CHUNK_SIZE / 2;
+        const dx = centerX - player.x;
+        const dz = centerZ - player.z;
+        candidates.push({ cx: cx, cz: cz, distance: dx * dx + dz * dz });
+      }
+    }
   }
+  candidates.sort(function (a, b) { return a.distance - b.distance; });
+  for (const candidate of candidates) queueChunk(candidate.cx, candidate.cz);
   visibleChunkCount = count;
+  scheduleChunkBuilds();
 }
 
 
@@ -1118,6 +1170,7 @@ window.__minelessDebug = {
   getFrameTotal: function () { return totalFrames; },
   getVoxelCount: function () { return worldVoxels.size; },
   getChunkCount: function () { return chunkMeshes.size; },
+  getQueuedChunkCount: function () { return chunkBuildQueue.length; },
   getVisibleChunkCount: function () { return visibleChunkCount; },
   getExposedFaceCount: function () { return exposedFaceCount; },
   getRenderDistanceChunks: function () { return renderDistanceChunks; },
