@@ -2,63 +2,84 @@ import { chromium } from 'playwright';
 
 const browser = await chromium.launch({
   headless: true,
-  args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist', '--disable-dev-shm-usage']
+  args: [
+    '--use-gl=angle',
+    '--use-angle=swiftshader',
+    '--enable-webgl',
+    '--ignore-gpu-blocklist',
+    '--disable-dev-shm-usage'
+  ]
 });
 
-async function checkNoRuntimeErrors(page, errors, label) {
+function assert(condition, message) {
+  if (!condition) throw new Error(message);
+}
+
+async function checkNoRuntimeErrors(errors, label) {
   if (errors.length) throw new Error(label + ' browser runtime errors: ' + errors.join(' | '));
 }
 
 try {
-  // Mobile / tablet touch layout
+  // Mobile landscape: verify orientation-aware controls and touch hotbar.
   const mobile = await browser.newPage({
-    viewport: { width: 390, height: 844 },
+    viewport: { width: 844, height: 390 },
     deviceScaleFactor: 1,
     isMobile: true,
     hasTouch: true
   });
   const mobileErrors = [];
   mobile.on('pageerror', error => mobileErrors.push(error.message));
-  await mobile.goto('http://127.0.0.1:4173/versions/v1.3.html', { waitUntil: 'networkidle', timeout: 60000 });
-  await mobile.waitForSelector('canvas', { timeout: 20000 });
-  await mobile.locator('#play').click();
-  await mobile.waitForFunction(() => document.querySelector('#start')?.style.display === 'none', null, { timeout: 5000 });
+  await mobile.goto('http://127.0.0.1:4173/versions/v1.4.html', {
+    waitUntil: 'networkidle',
+    timeout: 60000
+  });
+  await mobile.waitForSelector('#gameCanvas', { timeout: 20000 });
+  await mobile.waitForFunction(() => window.__minelessDebug?.getWorldSize() === 80, null, { timeout: 20000 });
+  await mobile.locator('#enterWorld').click();
+  await mobile.waitForFunction(() => document.querySelector('#start')?.classList.contains('hidden'), null, { timeout: 5000 });
   await mobile.waitForFunction(() => document.querySelector('#stats')?.textContent.includes('FPS'), null, { timeout: 15000 });
 
-  for (const selector of ['#stick', '#look', '#jump', '#break', '#place', '#hotbar', '[data-block="grass"]', '[data-block="dirt"]', '[data-block="stone"]']) {
+  for (const selector of ['#joystickPad', '#lookZone', '#touchActions', '#breakBtn', '#placeBtn', '#jumpBtn', '#hotbar', '[data-type="grass"]', '[data-type="dirt"]', '[data-type="stone"]', '[data-type="wood"]', '[data-type="leaves"]']) {
     const visible = await mobile.locator(selector).evaluate(el => {
       const style = getComputedStyle(el);
-      return style.display !== 'none' && style.visibility !== 'hidden';
+      const rect = el.getBoundingClientRect();
+      return style.display !== 'none' && style.visibility !== 'hidden' && rect.width > 0 && rect.height > 0;
     });
-    if (!visible) throw new Error('Mobile control is not visible: ' + selector);
+    assert(visible, 'Mobile landscape control is not visible: ' + selector);
   }
-  await mobile.locator('[data-block="dirt"]').dispatchEvent('pointerdown', { pointerId: 4, pointerType: 'touch', isPrimary: true });
-  await mobile.locator('#break').dispatchEvent('pointerdown', { pointerId: 2, pointerType: 'touch', isPrimary: true });
-  await mobile.locator('#place').dispatchEvent('pointerdown', { pointerId: 3, pointerType: 'touch', isPrimary: true });
-  await mobile.locator('#jump').dispatchEvent('pointerdown', { pointerId: 1, pointerType: 'touch', isPrimary: true });
-  await checkNoRuntimeErrors(mobile, mobileErrors, 'Mobile');
-  console.log('PASS: mobile world loads, renders WebGL, starts, updates FPS, and exposes touch controls.');
+  await mobile.locator('[data-type="dirt"]').click();
+  assert(await mobile.locator('[data-type="dirt"]').getAttribute('aria-pressed') === 'true', 'Touch hotbar selection failed.');
+  assert(await mobile.evaluate(() => window.__minelessDebug.getVoxelCount()) > 20000, 'Expanded world voxel count is unexpectedly small.');
+  await checkNoRuntimeErrors(mobileErrors, 'Mobile');
+  console.log('PASS: mobile landscape world loads, expanded map builds, touch controls render, and hotbar selection works.');
 
-  // Desktop keyboard / pointer-lock layout
+  // Desktop: verify keyboard selection and that W moves forward toward -Z.
   const desktop = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   const desktopErrors = [];
   desktop.on('pageerror', error => desktopErrors.push(error.message));
-  await desktop.goto('http://127.0.0.1:4173/versions/v1.3.html', { waitUntil: 'networkidle', timeout: 60000 });
-  await desktop.waitForSelector('canvas', { timeout: 20000 });
-  await desktop.locator('#play').click();
-  await desktop.waitForFunction(() => document.querySelector('#start')?.style.display === 'none', null, { timeout: 5000 });
+  await desktop.goto('http://127.0.0.1:4173/versions/v1.4.html', {
+    waitUntil: 'networkidle',
+    timeout: 60000
+  });
+  await desktop.waitForSelector('#gameCanvas', { timeout: 20000 });
+  await desktop.waitForFunction(() => window.__minelessDebug?.getWorldSize() === 80, null, { timeout: 20000 });
+  await desktop.locator('#enterWorld').click();
+  await desktop.waitForFunction(() => document.querySelector('#start')?.classList.contains('hidden'), null, { timeout: 5000 });
   await desktop.waitForFunction(() => document.querySelector('#stats')?.textContent.includes('FPS'), null, { timeout: 15000 });
+
   await desktop.keyboard.down('Digit2');
   await desktop.keyboard.up('Digit2');
-  const dirtSelected = await desktop.locator('[data-block="dirt"]').getAttribute('aria-pressed');
-  if (dirtSelected !== 'true') throw new Error('Desktop hotbar keyboard selection failed.');
-  await desktop.keyboard.down('Space');
-  await desktop.keyboard.up('Space');
-  await desktop.keyboard.down('W');
-  await desktop.waitForTimeout(150);
-  await desktop.keyboard.up('W');
-  await checkNoRuntimeErrors(desktop, desktopErrors, 'Desktop');
-  console.log('PASS: desktop world loads, starts, accepts WASD and Space input, and updates FPS.');
+  assert(await desktop.locator('[data-type="dirt"]').getAttribute('aria-pressed') === 'true', 'Desktop number-key hotbar selection failed.');
+
+  const before = await desktop.evaluate(() => window.__minelessDebug.getPlayer());
+  await desktop.keyboard.down('w');
+  await desktop.waitForTimeout(450);
+  await desktop.keyboard.up('w');
+  const after = await desktop.evaluate(() => window.__minelessDebug.getPlayer());
+  assert(after.z < before.z - 0.5, 'Forward movement is reversed or not moving: before Z=' + before.z + ', after Z=' + after.z);
+  assert(after.x > before.x - 0.3 && after.x < before.x + 0.3, 'Forward movement unexpectedly drifted sideways.');
+  await checkNoRuntimeErrors(desktopErrors, 'Desktop');
+  console.log('PASS: desktop world starts, hotbar keys work, and W moves forward along -Z.');
 } finally {
   await browser.close();
 }
