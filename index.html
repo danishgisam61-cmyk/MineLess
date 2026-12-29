@@ -1,7 +1,109 @@
 <!doctype html>
-<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MineLess</title>
-<style>body{font:16px system-ui;max-width:720px;margin:48px auto;padding:0 20px;background:#182630;color:#eef5f4}a{display:inline-block;background:#78c66a;color:#142316;padding:12px 18px;border-radius:10px;text-decoration:none;font-weight:700}small{color:#b8c9cf}</style></head><body>
-<h1>MineLess</h1><p>Proyek game voxel sandbox berbasis browser.</p>
-<h2>Versi yang tersedia</h2><p><a href="./versions/v1.3.html">Mainkan MineLess V1.3 — Inventory & Hotbar</a></p><p><a href="./versions/v1.2.html">MineLess V1.2 — Interaksi Blok</a></p><p><a href="./versions/v1.1.html">MineLess V1.1 — Versi sebelumnya</a></p>
-<p><small>V1.3 adalah prototipe. Three.js dimuat dari CDN, jadi perangkat perlu koneksi internet. Kontrol sentuh dan desktop disiapkan; performa dan kompatibilitas tetap perlu dites.</small></p>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#18251d">
+<title>MineLess — Main Menu</title>
+<style>
+:root{--ui:#777;--ui2:#555;--edge:#242424;--cream:#f4f0d8;--gold:#ffdf55}
+*{box-sizing:border-box}html,body{width:100%;height:100%;margin:0;overflow:hidden}
+body{font-family:Verdana,Arial,sans-serif;background:#18251d;color:#fff;image-rendering:pixelated}
+#world{position:fixed;inset:0;width:100%;height:100%;z-index:-3}
+.shade{position:fixed;inset:0;z-index:-2;background:linear-gradient(180deg,rgba(10,18,24,.35),rgba(8,13,13,.18) 42%,rgba(5,10,8,.72))}
+.vignette{position:fixed;inset:0;z-index:-1;box-shadow:inset 0 0 150px #050907aa;pointer-events:none}
+.menu{position:relative;min-height:100%;display:flex;align-items:center;flex-direction:column;padding:clamp(22px,5vh,58px) 18px 75px}
+.brand{position:relative;margin:0 auto 22px;text-align:center;filter:drop-shadow(0 5px 0 #202020) drop-shadow(0 9px 5px #0009)}
+.logo{font-size:clamp(48px,10vw,94px);font-weight:1000;letter-spacing:-5px;line-height:.98;color:#f4f0dc;-webkit-text-stroke:2px #3d392c;text-shadow:4px 4px 0 #7e775e,7px 7px 0 #302d24,10px 11px 0 #151713; font-family:Impact,'Arial Black',sans-serif}
+.logo span{color:#8ed65e}
+.tagline{font-size:11px;letter-spacing:5px;font-weight:900;margin-top:12px;color:#e8e3ca;text-shadow:2px 2px #222}
+.splash{position:absolute;left:calc(100% - 8px);top:54%;width:max-content;max-width:220px;color:#fff05b;font-size:clamp(13px,2.2vw,19px);font-weight:900;font-style:italic;transform:rotate(-16deg);text-shadow:2px 2px 0 #574a19,3px 3px 0 #151515;animation:pulse 1s ease-in-out infinite alternate}
+@keyframes pulse{to{scale:1.12;rotate:3deg}}
+.panel{width:min(390px,92vw);display:flex;flex-direction:column;gap:9px;margin-top:clamp(12px,4vh,42px)}
+.btn{position:relative;width:100%;min-height:49px;border:2px solid #242424;border-top-color:#c5c5c5;border-left-color:#aaa;background:linear-gradient(180deg,#898989,#696969 48%,#555);color:white;font-size:15px;font-weight:900;letter-spacing:.5px;text-shadow:2px 2px #333;box-shadow:inset 2px 2px #ffffff35,inset -3px -3px #2228,0 4px 0 #171717,0 6px 10px #0007;cursor:pointer;transition:filter .12s,transform .12s; padding:10px 14px}
+.btn:hover:not(:disabled),.btn:focus-visible{filter:brightness(1.28);outline:2px solid #fff;outline-offset:2px}
+.btn:active:not(:disabled){transform:translateY(3px);box-shadow:inset 2px 2px #2228,0 1px 0 #171717}
+.btn.primary{background:linear-gradient(#83b94f,#5c9636 50%,#47762b);font-size:17px;min-height:57px}
+.btn:disabled{opacity:.57;cursor:not-allowed;filter:grayscale(.6)}
+.coming{display:block;font-size:9px;letter-spacing:2px;color:#ddd;margin-top:3px}
+.skin-btn{position:fixed;right:18px;top:50%;transform:translateY(-50%);width:76px;padding:10px 5px;background:#242c2a99;border:2px solid #d5d5c588;box-shadow:0 4px 12px #0008;cursor:pointer;color:white;font-size:10px;font-weight:bold;text-shadow:1px 1px #111}
+.avatar{width:34px;height:48px;margin:0 auto 7px;position:relative;image-rendering:pixelated}
+.avatar .head{position:absolute;top:0;left:7px;width:22px;height:22px;background:var(--skin,#c78b62);border:2px solid #252525;box-shadow:inset -5px -4px #0002}
+.avatar .body{position:absolute;top:23px;left:8px;width:20px;height:16px;background:var(--shirt,#3c80b7);border:2px solid #252525}
+.avatar .legs{position:absolute;top:39px;left:9px;width:8px;height:9px;background:#39465b;border:1px solid #222;box-shadow:9px 0 #39465b}
+.footer{position:fixed;bottom:14px;left:18px;right:18px;display:flex;justify-content:space-between;align-items:end;gap:12px;color:#e7e7dc;font-size:11px;text-shadow:1px 2px #111}
+.footer small{display:block;color:#c5c9bf;font-size:10px;margin-top:4px}
+.copyright{text-align:right}
+.overlay{position:fixed;inset:0;display:none;align-items:center;justify-content:center;padding:18px;background:#000b;z-index:5}
+.overlay.show{display:flex}
+.dialog{width:min(430px,94vw);padding:22px;background:linear-gradient(135deg,#626b65,#39433e);border:3px solid #171d19;border-top-color:#b9c0b6;border-left-color:#a6ada3;box-shadow:0 9px 0 #151a16,0 18px 45px #000a}
+.dialog h2{margin:0 0 20px;text-align:center;font-size:22px;text-shadow:2px 3px #222}
+.setting{display:grid;grid-template-columns:95px 1fr 45px;align-items:center;gap:10px;margin:17px 0;font-size:13px;font-weight:bold}
+input[type=range]{width:100%;accent-color:#a8d36a}
+select{width:100%;padding:8px;background:#343b36;color:white;border:2px solid #aaa;font-weight:bold}
+.dialog .btn{margin-top:12px}
+.loading{width:min(460px,92vw);text-align:center}
+.loading h2{font-size:clamp(22px,5vw,32px);text-shadow:3px 3px #222}
+.loading p{font-size:12px;color:#e4e4d6}
+.progress{height:22px;padding:3px;border:2px solid #171717;background:#343a32;box-shadow:inset 0 0 0 1px #aaa}
+.bar{height:100%;width:0;background:repeating-linear-gradient(90deg,#8bc34a 0 16px,#a4d85d 16px 20px);transition:width .18s}
+.blocks{display:flex;justify-content:center;gap:5px;margin:25px 0}
+.blocks i{width:22px;height:22px;background:#8b6743;border:3px solid #403222;box-shadow:inset 3px 3px #b18a5e;animation:bop .8s infinite alternate}
+.blocks i:nth-child(2){animation-delay:.15s}.blocks i:nth-child(3){animation-delay:.3s}.blocks i:nth-child(4){animation-delay:.45s}
+@keyframes bop{to{transform:translateY(-9px);filter:brightness(1.4)}}
+@media(max-width:560px){.menu{padding-top:10vh}.splash{left:55%;top:100%;font-size:13px}.brand{margin-bottom:34px}.panel{margin-top:4vh}.skin-btn{right:8px;top:auto;bottom:78px;transform:none;width:65px}.footer{font-size:9px;bottom:9px;left:10px;right:10px}.footer small{font-size:8px}.btn{min-height:46px}}
+</style>
+</head>
+<body>
+<canvas id="world" aria-hidden="true"></canvas><div class="shade"></div><div class="vignette"></div>
+<main class="menu" id="mainMenu">
+  <header class="brand"><div class="logo">MINE<span>LESS</span></div><div class="tagline">BUILD • EXPLORE • SURVIVE</div><div class="splash" id="splash">KOTAK-KOTAK!</div></header>
+  <section class="panel" aria-label="Main menu">
+    <button class="btn primary" id="play">▶ PLAY LATEST VERSION</button>
+    <button class="btn" id="multiplayer" disabled aria-disabled="true">MULTIPLAYER <span class="coming">COMING SOON</span></button>
+    <button class="btn" id="options">OPTIONS</button>
+    <button class="btn" id="quit">CREDITS</button>
+  </section>
+</main>
+<button class="skin-btn" id="skin" aria-label="Ganti karakter"><div class="avatar" id="avatar"><i class="head"></i><i class="body"></i><i class="legs"></i></div>CHANGE SKIN</button>
+<footer class="footer"><div>Version: v1.0.0<small>Latest Release - Auto Updated</small></div><div class="copyright">© 2026 MineLess<small>Created by MineLess Developer</small></div></footer>
+<div class="overlay" id="settings" role="dialog" aria-modal="true" aria-labelledby="settingsTitle"><div class="dialog"><h2 id="settingsTitle">⚙ OPTIONS</h2>
+  <label class="setting"><span>VOLUME</span><input id="volume" type="range" min="0" max="100" value="55"><output id="volumeOut">55%</output></label>
+  <label class="setting"><span>FOV</span><select id="fov"><option value="70">70° — Normal</option><option value="80" selected>80° — Wide</option><option value="90">90° — Quake Pro</option><option value="100">100° — Extreme</option></select><output></output></label>
+  <button class="btn primary" id="back">DONE / BACK</button></div></div>
+<div class="overlay" id="loading" role="status" aria-live="polite"><div class="loading"><h2>MEMULAI DUNIA...</h2><p id="loadText">Membangun medan...</p><div class="blocks"><i></i><i></i><i></i><i></i></div><div class="progress"><div class="bar" id="bar"></div></div><p id="percent">0%</p><button class="btn" id="cancel" style="margin-top:18px">CANCEL</button></div></div>
+<div class="overlay" id="credits" role="dialog" aria-modal="true"><div class="dialog"><h2>MINELESS</h2><p style="text-align:center;line-height:1.7">Voxel sandbox browser game.<br>Built block by block.<br><br>© 2026 MineLess Developer</p><button class="btn primary" id="creditsBack">BACK</button></div></div>
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+const splashLines=['JANGAN GALI KE BAWAH!','KOTAK-KOTAK BANGET!','CREEPER? BUKAN TEMAN.','100% BEBAS KUBUS!','HATI-HATI, ADA AYAM!','BALOK DULU, PANIK KEMUDIAN.','DUNIA BARU, DRAMA BARU.','JANGAN LUPA BAWA PICKAXE!'];
+$('splash').textContent=splashLines[Math.floor(Math.random()*splashLines.length)];
+let volume=.55,audioCtx=null,loadTimer=null,loadValue=0,skinIndex=0;
+const skins=[['#c98d65','#3979b7'],['#e3bd87','#7a4fa3'],['#8c593e','#3f9b65'],['#d8c6a0','#bd5a43']];
+function clickSound(){if(volume<=0)return;try{audioCtx=audioCtx||new(window.AudioContext||window.webkitAudioContext)();const osc=audioCtx.createOscillator(),gain=audioCtx.createGain();osc.type='square';osc.frequency.setValueAtTime(520,audioCtx.currentTime);osc.frequency.exponentialRampToValueAtTime(210,audioCtx.currentTime+.055);gain.gain.setValueAtTime(volume*.09,audioCtx.currentTime);gain.gain.exponentialRampToValueAtTime(.001,audioCtx.currentTime+.065);osc.connect(gain);gain.connect(audioCtx.destination);osc.start();osc.stop(audioCtx.currentTime+.07)}catch(e){}}
+document.addEventListener('click',e=>{if(e.target.closest('button'))clickSound()});
+$('volume').addEventListener('input',e=>{volume=Number(e.target.value)/100;$('volumeOut').value=e.target.value+'%'});
+$('options').onclick=()=>$('settings').classList.add('show');$('back').onclick=()=>$('settings').classList.remove('show');
+$('quit').onclick=()=>$('credits').classList.add('show');$('creditsBack').onclick=()=>$('credits').classList.remove('show');
+$('skin').onclick=()=>{skinIndex=(skinIndex+1)%skins.length;document.documentElement.style.setProperty('--skin',skins[skinIndex][0]);document.documentElement.style.setProperty('--shirt',skins[skinIndex][1])};
+function closeLoading(){clearInterval(loadTimer);loadTimer=null;$('loading').classList.remove('show')}
+$('cancel').onclick=closeLoading;
+$('play').onclick=()=>{if(loadTimer)return;loadValue=0;$('bar').style.width='0%';$('percent').textContent='0%';$('loadText').textContent='Membangun medan...';$('loading').classList.add('show');const messages=['Membangun medan...','Menyiapkan blok...','Menempatkan awan...','Memuat dunia terbaru...'];loadTimer=setInterval(()=>{loadValue=Math.min(100,loadValue+Math.floor(7+Math.random()*12));$('bar').style.width=loadValue+'%';$('percent').textContent=loadValue+'%';$('loadText').textContent=messages[Math.min(3,Math.floor(loadValue/27))];if(loadValue>=100){clearInterval(loadTimer);loadTimer=null;$('loadText').textContent='Dunia siap!';setTimeout(()=>{window.location.href='./versions/v1.3.html'},500)}},180)};
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeLoading();$('settings').classList.remove('show');$('credits').classList.remove('show')}});
+const canvas=$('world'),ctx=canvas.getContext('2d');let w=0,h=0,dpr=1,offset=0,last=0;
+function resize(){dpr=Math.min(devicePixelRatio||1,2);w=innerWidth;h=innerHeight;canvas.width=Math.floor(w*dpr);canvas.height=Math.floor(h*dpr);ctx.setTransform(dpr,0,0,dpr,0,0)}
+addEventListener('resize',resize);resize();
+function block(x,y,s,c){ctx.fillStyle=c;ctx.fillRect(x,y,s,s);ctx.fillStyle='rgba(255,255,255,.12)';ctx.fillRect(x,y,s,Math.max(2,s*.13));ctx.fillStyle='rgba(0,0,0,.16)';ctx.fillRect(x+s*.82,y, s*.18,s);ctx.fillRect(x,y+s*.82,s,s*.18)}
+function draw(t){const dt=Math.min((t-last)/1000,.05)||0;last=t;offset=(offset+dt*8)%1000;ctx.clearRect(0,0,w,h);
+const sky=ctx.createLinearGradient(0,0,0,h);sky.addColorStop(0,'#5b9db9');sky.addColorStop(.56,'#a8c8b0');sky.addColorStop(1,'#647b55');ctx.fillStyle=sky;ctx.fillRect(0,0,w,h);
+ctx.fillStyle='#f6e9a8';ctx.fillRect(w*.77,h*.13,54,54);ctx.fillStyle='#fff4c6';ctx.fillRect(w*.77+8,h*.13+8,38,38);
+for(let i=0;i<7;i++){let x=((i*190-offset*.35)%(w+260)+w+260)%(w+260)-130,y=h*(.17+(i%3)*.1),s=25+(i%3)*10;ctx.fillStyle='#e5eee1aa';ctx.fillRect(x,y,s*2,s*.55);ctx.fillRect(x+s*.4,y-s*.35,s,s*.5)}
+const horizon=h*.59;ctx.fillStyle='#52734b';ctx.beginPath();ctx.moveTo(0,horizon);for(let x=0;x<=w+40;x+=40)ctx.lineTo(x,horizon+Math.sin((x+offset*.5)*.012)*25+Math.sin(x*.027)*12);ctx.lineTo(w,h);ctx.lineTo(0,h);ctx.fill();
+const size=Math.max(25,Math.min(48,w/22)),cols=Math.ceil(w/size)+3,rows=Math.ceil((h-horizon)/size)+2;
+for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){let x=c*size-(offset%size),y=horizon+r*size+(Math.sin(c*.8)*5);let top=r===0;block(x,y,size,top?(c%4===0?'#6d9b46':'#79a84d'):(r%3===0?'#805a3d':'#765139'))}
+for(let i=0;i<Math.ceil(w/170)+2;i++){let x=((i*190-offset*.75)%(w+120)+w+120)%(w+120)-60;let ground=horizon+18+Math.sin((x+offset*.5)*.012)*25;block(x,ground-95,26,'#755033');block(x-25,ground-125,76,'#477b3d');block(x-12,ground-148,52,'#5c9148');block(x+2,ground-166,24,'#70a755')}
+requestAnimationFrame(draw)}
+requestAnimationFrame(draw);
+})();
+</script>
 </body></html>
