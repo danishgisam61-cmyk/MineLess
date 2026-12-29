@@ -1,16 +1,23 @@
 # MineLess
 
-Proyek game voxel sandbox berbasis browser dengan Three.js.
+Game voxel sandbox berbasis browser menggunakan Three.js.
 
-## Menjalankan
-- Buka [MineLess V1.1](./versions/v1.1.html) melalui GitHub Pages atau server HTTP lokal.
-- Game memuat Three.js dari CDN, jadi koneksi internet diperlukan.
-- Android/iPad: joystick kiri untuk bergerak, geser sisi kanan untuk melihat, tombol lompat.
-- PC: WASD + mouse + Space.
+## Main menu dan versi terbaru
+- GitHub Pages: https://danishgisam61-cmyk.github.io/MineLess/
+- Versi terbaru: [MineLess V1.4 — Landscape Survival](./versions/v1.4.html)
+- V1.4 memakai world berukuran 80×80 blok, landscape HUD, joystick sentuh, kontrol PC, hotbar 5 blok, dan penempatan blok berbasis grid.
+
+## Kontrol
+- **PC:** W/A/S/D untuk bergerak, mouse untuk melihat, Space untuk melompat, klik kiri untuk menghancurkan, klik kanan untuk memasang, tombol 1–5 memilih blok.
+- **HP/tablet:** gunakan posisi landscape; joystick kiri untuk bergerak, geser area kanan untuk melihat, dan tombol aksi di kanan.
+- Perangkat harus memiliki koneksi internet untuk memuat Three.js dari CDN.
 
 ## Struktur
-- `index.html` — halaman utama.
-- `versions/v1.1.html` — prototipe V1.1 dengan kontrol sentuh dan desktop.
+- `index.html` — main menu MineLess.
+- `versions/v1.1.html` — fondasi dunia awal.
+- `versions/v1.2.html` — interaksi blok awal.
+- `versions/v1.3.html` — inventory/hotbar prototype.
+- `versions/v1.4.html` — landscape survival, world lebih luas, kontrol dan sistem blok yang diperbarui.
+- `tests/smoke.mjs` — uji browser otomatis untuk V1.4.
 
-## Status
-Ini masih prototipe awal dan belum diuji lintas perangkat. Multiplayer, inventory, crafting, dan penyimpanan dunia belum tersedia.
+MineLess masih dalam tahap pengembangan. Multiplayer dan penyimpanan dunia belum tersedia.
