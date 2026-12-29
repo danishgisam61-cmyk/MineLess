@@ -118,7 +118,9 @@ try {
   await desktop.keyboard.press('Escape');
   await desktop.waitForFunction(() => window.__minelessDebug?.isPaused() === true, null, { timeout: 5000 });
   assert(await desktop.locator('#pauseMenu').isVisible(), 'Pause menu did not open after Escape.');
-  await desktop.locator('#resumeGame').click();
+  // Resume requests pointer lock, which can steal the browser automation click.
+  // Dispatch the same button click in-page so the test measures game state reliably.
+  await desktop.locator('#resumeGame').evaluate(button => button.click());
   await desktop.waitForFunction(() => window.__minelessDebug?.isPaused() === false, null, { timeout: 5000 });
 
   await desktop.keyboard.press('Escape');
