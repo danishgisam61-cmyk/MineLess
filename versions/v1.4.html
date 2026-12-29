@@ -88,7 +88,7 @@ button{font:inherit;color:inherit;touch-action:none;-webkit-tap-highlight-color:
   <div id="brandMark" class="glass">MINE<span>LESS</span> <small>1.4</small></div>
   <div id="stats" class="glass"><strong>WORLD: GREENLAND</strong><br>Menyiapkan dunia...</div>
 </div>
-<div id="mapPanel" class="glass"><div id="mapLabel">WORLD MAP · 80×80</div><canvas id="miniMap" width="160" height="160"></canvas></div>
+<div id="mapPanel" class="glass"><div id="mapLabel">WORLD MAP · 128×128</div><canvas id="miniMap" width="160" height="160"></canvas></div>
 <div id="crosshair"></div><div id="targetHint">Arahkan ke blok</div>
 <div id="hint" class="glass">WASD bergerak · Mouse melihat · Space lompat · Klik kiri hancur · Klik kanan pasang · 1–5 pilih blok</div>
 <div id="lookZone" aria-label="Area untuk melihat"></div>
@@ -127,17 +127,17 @@ button{font:inherit;color:inherit;touch-action:none;-webkit-tap-highlight-color:
 import * as THREE from 'three';
 
 const $ = id => document.getElementById(id);
-const MAP_SIZE = 80;
+const MAP_SIZE = 128;
 const HALF = MAP_SIZE / 2;
-const MAX_Y = 20;
+const MAX_Y = 24;
 const PLAYER_HEIGHT = 1.72;
 const PLAYER_RADIUS = 0.27;
 const TOUCH = matchMedia('(pointer: coarse)').matches;
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x9dc9dc);
-scene.fog = new THREE.Fog(0x9dc9dc, 72, 220);
+scene.fog = new THREE.Fog(0x9dc9dc, 58, 102);
 
-const camera = new THREE.PerspectiveCamera(76, innerWidth / innerHeight, 0.1, 260);
+const camera = new THREE.PerspectiveCamera(76, innerWidth / innerHeight, 0.1, 88);
 const renderer = new THREE.WebGLRenderer({ canvas: $('gameCanvas'), antialias: true, alpha: false, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio || 1, TOUCH ? 1.35 : 1.5));
 renderer.setSize(innerWidth, innerHeight);
@@ -162,13 +162,16 @@ sun.shadow.camera.far = 180;
 sun.shadow.bias = -0.00035;
 scene.add(sun);
 
+const CHUNK_SIZE = 16;
+const CHUNK_AXIS = MAP_SIZE / CHUNK_SIZE;
+const RENDER_DISTANCE_CHUNKS = 4;
+const RENDER_DISTANCE = CHUNK_SIZE * RENDER_DISTANCE_CHUNKS;
 const worldVoxels = new Map();
 const surfaceHeights = new Int16Array(MAP_SIZE * MAP_SIZE);
 surfaceHeights.fill(-1);
-const instancedMeshes = {};
-const instanceLookup = new Map();
-const dynamicBlocks = [];
-const voxelGeometry = new THREE.BoxGeometry(1, 1, 1);
+const chunkMeshes = new Map();
+let visibleChunkCount = 0;
+let exposedFaceCount = 0;
 
 function voxelKey(x, y, z) { return x + ',' + y + ',' + z; }
 function worldX(ix) { return ix - HALF; }
@@ -291,35 +294,174 @@ function buildTerrain() {
 }
 buildTerrain();
 
-function createInstancedWorld() {
-  const lists = { grass: [], dirt: [], stone: [], wood: [], leaves: [] };
-  for (const [key, voxel] of worldVoxels.entries()) {
-    lists[voxel.type].push(key);
+const CHUNK_MATERIALS = [grassSide, dirtMat, grassTop, stoneMat, woodMat, leavesMat];
+const FACE_DEFS = [
+  { normal: [1,0,0], dir: [1,0,0], verts: [[.5,-.5,-.5],[.5,.5,-.5],[.5,.5,.5],[.5,-.5,.5]] },
+  { normal: [-1,0,0], dir: [-1,0,0], verts: [[-.5,-.5,.5],[-.5,.5,.5],[-.5,.5,-.5],[-.5,-.5,-.5]] },
+  { normal: [0,1,0], dir: [0,1,0], verts: [[-.5,.5,-.5],[-.5,.5,.5],[.5,.5,.5],[.5,.5,-.5]] },
+  { normal: [0,-1,0], dir: [0,-1,0], verts: [[-.5,-.5,.5],[-.5,-.5,-.5],[.5,-.5,-.5],[.5,-.5,.5]] },
+  { normal: [0,0,1], dir: [0,0,1], verts: [[-.5,-.5,.5],[.5,-.5,.5],[.5,.5,.5],[-.5,.5,.5]] },
+  { normal: [0,0,-1], dir: [0,0,-1], verts: [[.5,-.5,-.5],[-.5,-.5,-.5],[-.5,.5,-.5],[.5,.5,-.5]] }
+];
+const FACE_UVS = [[0,0],[1,0],[1,1],[0,1]];
+
+function materialIndexFor(type, faceIndex) {
+  if (type === 'grass') {
+    if (faceIndex === 2) return 2;
+    if (faceIndex === 3) return 1;
+    return 0;
   }
-  for (const type of Object.keys(lists)) {
-    const keys = lists[type];
-    const mesh = new THREE.InstancedMesh(voxelGeometry, blockMaterials[type], keys.length);
-    mesh.userData.blockType = type;
-    mesh.userData.voxelKeys = keys;
-    for (let i = 0; i < keys.length; i++) instanceLookup.set(keys[i], { mesh: mesh, index: i });
-    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    const object = new THREE.Object3D();
-    for (let i = 0; i < keys.length; i++) {
-      const position = keyParts(keys[i]);
-      object.position.set(position[0], position[1], position[2]);
-      object.rotation.set(0, 0, 0);
-      object.scale.set(1, 1, 1);
-      object.updateMatrix();
-      mesh.setMatrixAt(i, object.matrix);
+  if (type === 'dirt') return 1;
+  if (type === 'stone') return 3;
+  if (type === 'wood') return 4;
+  return 5;
+}
+function chunkId(cx, cz) { return cx + ':' + cz; }
+function chunkCoords(x, z) {
+  return {
+    x: Math.max(0, Math.min(CHUNK_AXIS - 1, Math.floor((x + HALF) / CHUNK_SIZE))),
+    z: Math.max(0, Math.min(CHUNK_AXIS - 1, Math.floor((z + HALF) / CHUNK_SIZE)))
+  };
+}
+function chunkGeometry(cx, cz) {
+  const buckets = CHUNK_MATERIALS.map(function () {
+    return { positions: [], normals: [], uvs: [], indices: [] };
+  });
+  const originX = cx * CHUNK_SIZE - HALF;
+  const originZ = cz * CHUNK_SIZE - HALF;
+
+  for (let localX = 0; localX < CHUNK_SIZE; localX++) {
+    const x = originX + localX;
+    for (let localZ = 0; localZ < CHUNK_SIZE; localZ++) {
+      const z = originZ + localZ;
+      for (let y = 0; y <= MAX_Y + 5; y++) {
+        const voxel = worldVoxels.get(voxelKey(x, y, z));
+        if (!voxel) continue;
+
+        for (let faceIndex = 0; faceIndex < FACE_DEFS.length; faceIndex++) {
+          const face = FACE_DEFS[faceIndex];
+          // The bottom of the bedrock layer is buried below the playable world.
+          if (faceIndex === 3 && y === 0 && voxel.ground) continue;
+          const neighborKey = voxelKey(x + face.dir[0], y + face.dir[1], z + face.dir[2]);
+          if (worldVoxels.has(neighborKey)) continue;
+
+          const bucket = buckets[materialIndexFor(voxel.type, faceIndex)];
+          const baseVertex = bucket.positions.length / 3;
+          for (let vertex = 0; vertex < 4; vertex++) {
+            const offset = face.verts[vertex];
+            bucket.positions.push(localX + offset[0], y + offset[1], localZ + offset[2]);
+            bucket.normals.push(face.normal[0], face.normal[1], face.normal[2]);
+            bucket.uvs.push(FACE_UVS[vertex][0], FACE_UVS[vertex][1]);
+          }
+          bucket.indices.push(
+            baseVertex, baseVertex + 1, baseVertex + 2,
+            baseVertex, baseVertex + 2, baseVertex + 3
+          );
+        }
+      }
     }
-    mesh.castShadow = type !== 'leaves';
-    mesh.receiveShadow = true;
-    mesh.frustumCulled = true;
-    scene.add(mesh);
-    instancedMeshes[type] = mesh;
+  }
+
+  const positions = [];
+  const normals = [];
+  const uvs = [];
+  const indices = [];
+  let faceCount = 0;
+  for (let materialIndex = 0; materialIndex < buckets.length; materialIndex++) {
+    const bucket = buckets[materialIndex];
+    if (bucket.indices.length === 0) continue;
+    const vertexOffset = positions.length / 3;
+    const indexStart = indices.length;
+    positions.push(...bucket.positions);
+    normals.push(...bucket.normals);
+    uvs.push(...bucket.uvs);
+    for (let i = 0; i < bucket.indices.length; i++) {
+      indices.push(bucket.indices[i] + vertexOffset);
+    }
+    geometryGroupAddPlaceholder();
+    faceCount += bucket.indices.length / 6;
+  }
+  function geometryGroupAddPlaceholder() {}
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geometry.setIndex(indices);
+  let groupStart = 0;
+  for (let materialIndex = 0; materialIndex < buckets.length; materialIndex++) {
+    const count = buckets[materialIndex].indices.length;
+    if (count > 0) {
+      geometry.addGroup(groupStart, count, materialIndex);
+      groupStart += count;
+    }
+  }
+  geometry.computeBoundingBox();
+  geometry.computeBoundingSphere();
+  return { geometry: geometry, faceCount: faceCount, originX: originX, originZ: originZ };
+}
+function rebuildChunk(cx, cz) {
+  if (cx < 0 || cz < 0 || cx >= CHUNK_AXIS || cz >= CHUNK_AXIS) return;
+  const id = chunkId(cx, cz);
+  const old = chunkMeshes.get(id);
+  if (old) {
+    scene.remove(old.mesh);
+    old.mesh.geometry.dispose();
+    exposedFaceCount -= old.faceCount;
+    chunkMeshes.delete(id);
+  }
+
+  const built = chunkGeometry(cx, cz);
+  if (built.faceCount === 0) return;
+  const mesh = new THREE.Mesh(built.geometry, CHUNK_MATERIALS);
+  mesh.position.set(built.originX, 0, built.originZ);
+  mesh.castShadow = !REDUCED_EFFECTS;
+  mesh.receiveShadow = true;
+  mesh.frustumCulled = true; // Three.js performs per-chunk camera-frustum culling.
+  mesh.userData.chunkId = id;
+  mesh.userData.chunkX = cx;
+  mesh.userData.chunkZ = cz;
+  scene.add(mesh);
+  chunkMeshes.set(id, { mesh: mesh, cx: cx, cz: cz, faceCount: built.faceCount });
+  exposedFaceCount += built.faceCount;
+}
+function rebuildChunksAround(x, z) {
+  const coords = chunkCoords(x, z);
+  const ids = new Set([chunkId(coords.x, coords.z)]);
+  const localX = ((Math.floor(x + HALF) % CHUNK_SIZE) + CHUNK_SIZE) % CHUNK_SIZE;
+  const localZ = ((Math.floor(z + HALF) % CHUNK_SIZE) + CHUNK_SIZE) % CHUNK_SIZE;
+  if (localX === 0) ids.add(chunkId(coords.x - 1, coords.z));
+  if (localX === CHUNK_SIZE - 1) ids.add(chunkId(coords.x + 1, coords.z));
+  if (localZ === 0) ids.add(chunkId(coords.x, coords.z - 1));
+  if (localZ === CHUNK_SIZE - 1) ids.add(chunkId(coords.x, coords.z + 1));
+  ids.forEach(function (id) {
+    const parts = id.split(':').map(Number);
+    rebuildChunk(parts[0], parts[1]);
+  });
+}
+function createChunkWorld() {
+  for (let cz = 0; cz < CHUNK_AXIS; cz++) {
+    for (let cx = 0; cx < CHUNK_AXIS; cx++) rebuildChunk(cx, cz);
   }
 }
-createInstancedWorld();
+createChunkWorld();
+
+function updateChunkVisibility() {
+  const playerChunk = chunkCoords(player.x, player.z);
+  const radius = RENDER_DISTANCE + CHUNK_SIZE * 0.72;
+  const radiusSquared = radius * radius;
+  let count = 0;
+  for (const chunk of chunkMeshes.values()) {
+    const centerX = chunk.cx * CHUNK_SIZE - HALF + CHUNK_SIZE / 2;
+    const centerZ = chunk.cz * CHUNK_SIZE - HALF + CHUNK_SIZE / 2;
+    const dx = centerX - player.x;
+    const dz = centerZ - player.z;
+    const inRange = dx * dx + dz * dz <= radiusSquared;
+    chunk.mesh.visible = inRange;
+    if (inRange) count++;
+  }
+  visibleChunkCount = count;
+}
+
 
 const groundPlane = new THREE.Mesh(
   new THREE.PlaneGeometry(260, 260),
@@ -360,7 +502,7 @@ function bodyBlocked(x, z, feetY) {
     const wx = worldX(ix), wz = worldZ(iz);
     for (let y = yStart; y <= yEnd; y++) {
       const voxel = worldVoxels.get(voxelKey(wx, y, wz));
-      if (voxel && !voxel.ground) return true;
+      if (voxel) return true;
     }
   }
   return false;
@@ -378,6 +520,7 @@ function canMoveTo(x, z, feetY) {
 }
 
 const player = { x: 0, z: 0, y: surfaceAt(0, 0), velocityY: 0, onGround: true };
+updateChunkVisibility();
 let yaw = 0;
 let pitch = 0;
 let started = false;
@@ -452,14 +595,10 @@ function updateTarget() {
   blockOutline.visible = false;
   if (hit) {
     const position = keyParts(hit.key);
-    const lookup = instanceLookup.get(hit.key);
     const info = {
       key: hit.key,
       type: hit.voxel.type,
-      voxel: hit.voxel,
-      instanced: !!lookup,
-      instanceId: lookup ? lookup.index : null,
-      object: lookup ? lookup.mesh : hit.voxel.dynamic
+      voxel: hit.voxel
     };
     blockOutline.position.set(position[0], position[1], position[2]);
     blockOutline.visible = true;
@@ -498,28 +637,14 @@ function showToast(message) {
   toastTimer = setTimeout(function () { $('toast').classList.remove('show'); }, 1450);
 }
 function updateWorldBlock(info) {
-  const lookup = instanceLookup.get(info.key);
-  if (lookup) {
-    const hidden = new THREE.Object3D();
-    hidden.position.set(0, -500, 0);
-    hidden.scale.set(0, 0, 0);
-    hidden.updateMatrix();
-    lookup.mesh.setMatrixAt(lookup.index, hidden.matrix);
-    lookup.mesh.instanceMatrix.needsUpdate = true;
-    instanceLookup.delete(info.key);
-  } else if (info.voxel.dynamic) {
-    const object = info.voxel.dynamic;
-    scene.remove(object);
-    const index = dynamicBlocks.indexOf(object);
-    if (index >= 0) dynamicBlocks.splice(index, 1);
-  }
-  worldVoxels.delete(info.key);
   const position = keyParts(info.key);
+  worldVoxels.delete(info.key);
   if (info.voxel.ground) {
     const ix = Math.round(position[0] + HALF);
     const iz = Math.round(position[2] + HALF);
     refreshColumn(ix, iz);
   }
+  rebuildChunksAround(position[0], position[2]);
 }
 function blockAction(place) {
   if (!started) return;
@@ -554,21 +679,18 @@ function blockAction(place) {
       showToast('Tidak bisa memasang blok di posisi pemain');
       return;
     }
-    const block = new THREE.Mesh(voxelGeometry, blockMaterials[selectedBlock]);
-    block.position.set(targetX, targetY, targetZ);
-    block.castShadow = selectedBlock !== 'leaves';
-    block.receiveShadow = true;
-    block.userData.voxelKey = key;
-    block.userData.blockType = selectedBlock;
-    scene.add(block);
-    dynamicBlocks.push(block);
-    worldVoxels.set(key, { type: selectedBlock, ground: true, dynamic: block });
+    if (targetX < -HALF || targetX >= HALF || targetZ < -HALF || targetZ >= HALF) {
+      showToast('Batas dunia tercapai');
+      return;
+    }
+    worldVoxels.set(key, { type: selectedBlock, ground: true, dynamic: null });
     const ix = Math.round(targetX + HALF), iz = Math.round(targetZ + HALF);
     if (ix >= 0 && iz >= 0 && ix < MAP_SIZE && iz < MAP_SIZE && targetY > surfaceHeights[mapIndex(ix, iz)]) {
       surfaceHeights[mapIndex(ix, iz)] = targetY;
     }
     inventory[selectedBlock]--;
     updateHotbar();
+    rebuildChunksAround(targetX, targetZ);
     showToast(blockNames[selectedBlock] + ' dipasang');
     updateTarget();
     return;
@@ -736,7 +858,7 @@ function updateMapPlayer() {
 }
 
 function updateStats(fps) {
-  $('stats').innerHTML = '<strong>GREENLAND</strong><br>FPS ' + fps + ' · MAP 80×80<br>X ' + player.x.toFixed(1) + ' · Z ' + player.z.toFixed(1);
+  $('stats').innerHTML = '<strong>GREENLAND</strong><br>FPS ' + fps + ' · MAP 128×128<br>CHUNKS ' + visibleChunkCount + '/' + chunkMeshes.size + ' · FACES ' + exposedFaceCount + '<br>X ' + player.x.toFixed(1) + ' · Z ' + player.z.toFixed(1);
 }
 let previousTime = performance.now();
 let frameCount = 0;
@@ -745,6 +867,7 @@ let fpsElapsed = 0;
 let fpsValue = 0;
 let mapRefresh = 0;
 let aimRefresh = 0;
+let chunkRefresh = 0;
 
 function gameLoop(now) {
   requestAnimationFrame(gameLoop);
@@ -794,6 +917,8 @@ function gameLoop(now) {
     if (aimRefresh >= 0.08) { updateTarget(); aimRefresh = 0; }
     mapRefresh += dt;
     if (mapRefresh > 0.18) { updateMapPlayer(); mapRefresh = 0; }
+    chunkRefresh += dt;
+    if (chunkRefresh > 0.35) { updateChunkVisibility(); chunkRefresh = 0; }
   }
 
   renderer.render(scene, camera);
@@ -812,7 +937,10 @@ window.__minelessDebug = {
   getSelectedBlock: function () { return selectedBlock; },
   getWorldSize: function () { return MAP_SIZE; },
   getFrameTotal: function () { return totalFrames; },
-  getVoxelCount: function () { return worldVoxels.size; }
+  getVoxelCount: function () { return worldVoxels.size; },
+  getChunkCount: function () { return chunkMeshes.size; },
+  getVisibleChunkCount: function () { return visibleChunkCount; },
+  getExposedFaceCount: function () { return exposedFaceCount; }
 };
 </script>
 </body>
