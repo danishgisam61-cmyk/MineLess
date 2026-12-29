@@ -623,6 +623,16 @@ const player = { x: 0, z: 0, y: surfaceAt(0, 0), velocityY: 0, onGround: true };
 updateChunkVisibility();
 let yaw = 0;
 let pitch = 0;
+// Keep camera orientation in a quaternion. Yaw is an unrestricted 360-degree
+// heading; pitch alone is clamped to avoid looking through the vertical pole.
+const cameraWorldUp = new THREE.Vector3(0, 1, 0);
+const cameraLocalRight = new THREE.Vector3(1, 0, 0);
+const cameraPitchQuaternion = new THREE.Quaternion();
+function updateCameraRotation() {
+  camera.quaternion.setFromAxisAngle(cameraWorldUp, yaw);
+  cameraPitchQuaternion.setFromAxisAngle(cameraLocalRight, pitch);
+  camera.quaternion.multiply(cameraPitchQuaternion).normalize();
+}
 let started = false;
 let paused = false;
 let pointerWasLocked = false;
@@ -631,8 +641,7 @@ const menuOrbitTarget = new THREE.Vector3(0, 5, 0);
 let menuAudio = null;
 let audioUnlocked = false;
 camera.position.set(player.x, player.y + PLAYER_HEIGHT - 0.1, player.z);
-camera.rotation.order = 'YXZ';
-camera.rotation.set(pitch, yaw, 0);
+updateCameraRotation();
 
 const RAY_DISTANCE = 7.5;
 const rayOrigin = new THREE.Vector3();
@@ -840,10 +849,14 @@ window.addEventListener('blur', function () {
 });
 
 function applyLook(dx, dy, sensitivity) {
-  yaw -= dx * sensitivity;
-  pitch = Math.max(-1.32, Math.min(1.32, pitch - dy * sensitivity));
-  camera.rotation.order = 'YXZ';
-  camera.rotation.set(pitch, yaw, 0);
+  if (!Number.isFinite(dx) || !Number.isFinite(dy)) return;
+  const safeSensitivity = Number.isFinite(sensitivity) ? sensitivity : 1;
+  // Positive horizontal pointer movement turns the view to the right.
+  yaw -= dx * safeSensitivity;
+  // Wrap the heading without restricting either direction of rotation.
+  yaw = THREE.MathUtils.euclideanModulo(yaw + Math.PI, Math.PI * 2) - Math.PI;
+  pitch = THREE.MathUtils.clamp(pitch - dy * safeSensitivity, -1.48, 1.48);
+  updateCameraRotation();
 }
 document.addEventListener('mousemove', function (event) {
   if (started && !TOUCH && document.pointerLockElement === renderer.domElement) {
@@ -924,8 +937,7 @@ function enterWorld() {
   yaw = 0;
   pitch = 0;
   camera.position.set(player.x, player.y + PLAYER_HEIGHT - 0.1, player.z);
-  camera.rotation.order = 'YXZ';
-  camera.rotation.set(pitch, yaw, 0);
+  updateCameraRotation();
 
   if (TOUCH && screen.orientation && screen.orientation.lock) {
     try {
@@ -1143,8 +1155,7 @@ function gameLoop(now) {
       player.onGround = false;
     }
     camera.position.set(player.x, player.y + PLAYER_HEIGHT - 0.1, player.z);
-    camera.rotation.order = 'YXZ';
-    camera.rotation.set(pitch, yaw, 0);
+    updateCameraRotation();
 
     aimRefresh += dt;
     if (aimRefresh >= 0.08) { updateTarget(); aimRefresh = 0; }
