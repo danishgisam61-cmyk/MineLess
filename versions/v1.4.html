@@ -52,16 +52,34 @@ button{font:inherit;color:inherit;touch-action:none;-webkit-tap-highlight-color:
 .rotateIcon{font-size:52px;line-height:1.3}
 .rotateCard h2{margin:8px 0;font-size:22px}
 .rotateCard p{color:#c5d5c6;font-size:13px}
-#start{position:fixed;inset:0;z-index:15;display:grid;place-items:center;padding:20px;background:linear-gradient(180deg,#0d1b1a77,#08110eaa)}
+#start{position:fixed;inset:0;z-index:15;display:grid;place-items:center;padding:20px;overflow:auto;background:transparent}
 #start.hidden{display:none}
-#startPanel{width:min(480px,94vw);padding:25px 24px 22px;border-radius:17px;text-align:center;background:linear-gradient(145deg,#334d43ed,#172e2ceF);border:1px solid #ffffff4d;box-shadow:0 14px 40px #0008,inset 0 1px #ffffff30}
-#startPanel h1{margin:0;color:#f5f0d8;font-size:clamp(34px,7vw,53px);font-weight:1000;letter-spacing:-2px;text-shadow:3px 4px #273626}
+#menuBackdrop{position:absolute;inset:-8px;background:#07120e70;backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+#startPanel{position:relative;width:min(440px,94vw);padding:28px 27px 24px;text-align:center;background:linear-gradient(145deg,#243b32f2,#14251ff2);border:3px solid;border-color:#b8c9a6 #17251d #17251d #d2dfb9;box-shadow:inset 0 0 0 2px #ffffff18,0 12px 0 #0a1510,0 22px 50px #0009;font-family:ui-monospace,SFMono-Regular,Consolas,monospace}
+#startPanel h1{margin:0;color:#f4f0d8;font-size:clamp(39px,8vw,62px);font-weight:1000;letter-spacing:-3px;line-height:1;text-shadow:3px 3px 0 #687654,6px 6px 0 #121a14}
 #startPanel h1 span{color:#a4df66}
-#startPanel .version{margin:5px 0 15px;color:#c6d9b4;font-size:11px;letter-spacing:2px;font-weight:900}
-#startPanel p{margin:8px 0;color:#e0eadb;font-size:12px;line-height:1.55}
-#enterWorld{width:100%;margin-top:13px;padding:14px 18px;border:2px solid #c5e49a;border-radius:9px;background:linear-gradient(#8dbd5c,#548437);box-shadow:0 4px 0 #294522,0 7px 14px #0005;color:white;font-size:15px;font-weight:1000;letter-spacing:1px;text-shadow:0 2px #365125;cursor:pointer}
-#enterWorld:active{transform:translateY(2px);box-shadow:0 2px 0 #294522}
-#startNote{font-size:10px!important;color:#afc1ae!important;margin-top:14px!important}
+#startPanel .version{margin:12px 0 20px;color:#c6d9b4;font-size:10px;letter-spacing:2px;font-weight:900}
+#startPanel p{margin:8px 0;color:#d8e5d4;font-size:10px;line-height:1.6}
+.menu-actions{display:grid;gap:10px;margin-top:18px}
+.voxel-button{position:relative;width:100%;min-height:48px;padding:11px 16px;border:3px solid;border-color:#c8d2b8 #202b22 #202b22 #dce7c9;border-radius:0;background:linear-gradient(180deg,#78856c,#53624d);box-shadow:inset 0 0 0 2px #ffffff20,0 5px 0 #101a13,0 8px 14px #0006;color:#fff;font:900 13px ui-monospace,SFMono-Regular,Consolas,monospace;letter-spacing:1px;text-shadow:2px 2px #273323;cursor:pointer;transition:filter .12s,transform .12s}
+.voxel-button:hover,.voxel-button:focus-visible{filter:brightness(1.22);outline:2px solid #fff3b4;outline-offset:3px}
+.voxel-button:active{transform:translateY(3px);box-shadow:inset 0 0 0 2px #0002,0 2px 0 #101a13}
+.voxel-button.primary{background:linear-gradient(180deg,#91bd5e,#577f38);border-color:#e0edbe #294322 #294322 #f0f5d5;color:#fff}
+.voxel-button.secondary{background:linear-gradient(180deg,#6c8178,#3f554c)}
+.menu-note{margin-top:17px!important;color:#b7c9b3!important;font-size:9px!important}
+.screen-overlay{position:fixed;inset:0;z-index:18;display:grid;place-items:center;padding:18px;background:#06100dcc;backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+.screen-overlay.hidden{display:none}
+.menu-dialog{width:min(430px,94vw);padding:24px;background:linear-gradient(145deg,#263e34f5,#152720f5);border:3px solid;border-color:#c0cfae #18241c #18241c #d8e3c6;box-shadow:inset 0 0 0 2px #ffffff15,0 10px 0 #0c1710,0 22px 50px #0009;font-family:ui-monospace,SFMono-Regular,Consolas,monospace}
+.menu-dialog h2{margin:0 0 20px;text-align:center;font-size:21px;letter-spacing:2px;text-shadow:2px 3px #101912;color:#f2f0d9}
+.setting-row{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;margin:19px 0;color:#e1ebdb;font-size:11px;font-weight:800}
+.setting-row output{color:#f5e69b;font-size:11px}
+.setting-row input{grid-column:1/-1;width:100%;accent-color:#a9d66d}
+.setting-caption{display:block;color:#aebfae;font-size:9px;font-weight:500;grid-column:1/-1;margin-top:-4px}
+.dialog-actions{display:grid;gap:10px;margin-top:22px}
+#pauseMenu .menu-dialog{width:min(390px,94vw)}
+#pauseMenu .pause-subtitle{text-align:center;color:#afc3b1;font-size:9px;letter-spacing:2px;margin:-8px 0 18px}
+body:not(.playing) #hud,body:not(.playing) #mapPanel,body:not(.playing) #crosshair,body:not(.playing) #targetHint,body:not(.playing) #hint,body:not(.playing) #hotbar,body:not(.playing) #joystickPad,body:not(.playing) #lookZone,body:not(.playing) #touchActions{visibility:hidden;pointer-events:none}
+body.paused #hud,body.paused #mapPanel,body.paused #crosshair,body.paused #targetHint,body.paused #hint,body.paused #hotbar,body.paused #joystickPad,body.paused #lookZone,body.paused #touchActions{visibility:hidden;pointer-events:none}
 #toast{position:fixed;z-index:12;left:50%;top:75px;transform:translate(-50%,-8px);padding:9px 14px;border-radius:9px;background:#172825eF;border:1px solid #ffffff3c;color:#fff;font-size:11px;opacity:0;pointer-events:none;transition:opacity .18s,transform .18s}
 #toast.show{opacity:1;transform:translate(-50%,0)}
 @media(pointer:coarse){#joystickPad,#lookZone,#touchActions{display:block}#hint{display:none}}
@@ -106,13 +124,43 @@ button{font:inherit;color:inherit;touch-action:none;-webkit-tap-highlight-color:
 </div>
 <div id="toast"></div>
 <div id="start">
-  <section id="startPanel">
+  <div id="menuBackdrop"></div>
+  <section id="startPanel" aria-label="MineLess Main Menu">
     <h1>MINE<span>LESS</span></h1>
-    <div class="version">V1.4 · LANDSCAPE SURVIVAL</div>
-    <p>Dunia diperluas menjadi 80×80 blok, terrain berbukit, pepohonan, dan sistem blok yang lebih presisi.</p>
-    <p><b>PC:</b> WASD · Mouse · Space · klik kiri/kanan<br><b>HP/Tablet:</b> joystick kiri · geser area kanan · tombol aksi</p>
-    <button id="enterWorld">▶ MASUK KE DUNIA</button>
-    <p id="startNote">Gunakan perangkat dalam posisi landscape untuk pengalaman terbaik.</p>
+    <div class="version">VOXEL SANDBOX · V1.4 LANDSCAPE</div>
+    <div class="menu-actions">
+      <button id="enterWorld" class="voxel-button primary">▶ PLAY</button>
+      <button id="openSettings" class="voxel-button secondary">⚙ SETTINGS</button>
+    </div>
+    <p class="menu-note">PC: WASD · Mouse · Space<br>HP/TABLET: Landscape · Joystick · Touch</p>
+  </section>
+</div>
+<div id="settingsOverlay" class="screen-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+  <section class="menu-dialog">
+    <h2 id="settingsTitle">WORLD SETTINGS</h2>
+    <label class="setting-row">
+      <span>RENDER DISTANCE</span><output id="renderDistanceValue">4 CHUNKS</output>
+      <input id="renderDistanceSlider" type="range" min="2" max="6" step="1" value="4">
+      <span class="setting-caption">Jarak chunk yang ditampilkan di sekitar pemain.</span>
+    </label>
+    <label class="setting-row">
+      <span>MOUSE SENSITIVITY</span><output id="mouseSensitivityValue">1.0×</output>
+      <input id="mouseSensitivitySlider" type="range" min="0.5" max="2" step="0.1" value="1">
+      <span class="setting-caption">Atur kecepatan kamera saat mouse digerakkan.</span>
+    </label>
+    <div class="dialog-actions">
+      <button id="closeSettings" class="voxel-button primary">BACK</button>
+    </div>
+  </section>
+</div>
+<div id="pauseMenu" class="screen-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="pauseTitle">
+  <section class="menu-dialog">
+    <h2 id="pauseTitle">GAME PAUSED</h2>
+    <p class="pause-subtitle">WORLD: GREENLAND</p>
+    <div class="dialog-actions">
+      <button id="resumeGame" class="voxel-button primary">▶ RESUME</button>
+      <button id="backToMenu" class="voxel-button secondary">⌂ BACK TO MENU</button>
+    </div>
   </section>
 </div>
 <div id="rotateNotice">
@@ -137,7 +185,7 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x9dc9dc);
 scene.fog = new THREE.Fog(0x9dc9dc, 58, 102);
 
-const camera = new THREE.PerspectiveCamera(76, innerWidth / innerHeight, 0.1, 88);
+const camera = new THREE.PerspectiveCamera(76, innerWidth / innerHeight, 0.1, 96);
 const renderer = new THREE.WebGLRenderer({ canvas: $('gameCanvas'), antialias: true, alpha: false, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio || 1, TOUCH ? 1.35 : 1.5));
 renderer.setSize(innerWidth, innerHeight);
@@ -164,8 +212,8 @@ scene.add(sun);
 
 const CHUNK_SIZE = 16;
 const CHUNK_AXIS = MAP_SIZE / CHUNK_SIZE;
-const RENDER_DISTANCE_CHUNKS = 4;
-const RENDER_DISTANCE = CHUNK_SIZE * RENDER_DISTANCE_CHUNKS;
+let renderDistanceChunks = 4;
+let mouseSensitivity = 1.0;
 const worldVoxels = new Map();
 const surfaceHeights = new Int16Array(MAP_SIZE * MAP_SIZE);
 surfaceHeights.fill(-1);
@@ -447,7 +495,7 @@ createChunkWorld();
 
 function updateChunkVisibility() {
   const playerChunk = chunkCoords(player.x, player.z);
-  const radius = RENDER_DISTANCE + CHUNK_SIZE * 0.72;
+  const radius = renderDistanceChunks * CHUNK_SIZE + CHUNK_SIZE * 0.72;
   const radiusSquared = radius * radius;
   let count = 0;
   for (const chunk of chunkMeshes.values()) {
@@ -524,6 +572,11 @@ updateChunkVisibility();
 let yaw = 0;
 let pitch = 0;
 let started = false;
+let paused = false;
+let menuOrbitAngle = 0;
+const menuOrbitTarget = new THREE.Vector3(0, 5, 0);
+let menuAudio = null;
+let audioUnlocked = false;
 camera.position.set(player.x, player.y + PLAYER_HEIGHT - 0.1, player.z);
 camera.rotation.order = 'YXZ';
 camera.rotation.set(pitch, yaw, 0);
@@ -741,7 +794,7 @@ function applyLook(dx, dy, sensitivity) {
 }
 document.addEventListener('mousemove', function (event) {
   if (started && !TOUCH && document.pointerLockElement === renderer.domElement) {
-    applyLook(event.movementX, event.movementY, 0.0024);
+    applyLook(event.movementX, event.movementY, 0.0024 * mouseSensitivity);
   }
 });
 
@@ -794,7 +847,7 @@ lookZone.addEventListener('pointermove', function (event) {
   const dy = event.clientY - lastLookY;
   lastLookX = event.clientX;
   lastLookY = event.clientY;
-  applyLook(dx, dy, 0.0052);
+  applyLook(dx, dy, 0.0052 * mouseSensitivity);
 });
 function releaseLook() { lookPointer = null; }
 lookZone.addEventListener('pointerup', releaseLook);
@@ -806,18 +859,134 @@ function jump() {
   player.onGround = false;
 }
 
-async function enterWorld() {
+function enterWorld() {
   if (started) return;
   started = true;
+  paused = false;
   $('start').classList.add('hidden');
+  $('pauseMenu').classList.add('hidden');
+  document.body.classList.remove('paused');
+  document.body.classList.add('playing');
+  yaw = 0;
+  pitch = 0;
+  camera.position.set(player.x, player.y + PLAYER_HEIGHT - 0.1, player.z);
+  camera.rotation.order = 'YXZ';
+  camera.rotation.set(pitch, yaw, 0);
+
   if (TOUCH && screen.orientation && screen.orientation.lock) {
-    try { await screen.orientation.lock('landscape'); } catch (error) { /* Browser may not permit orientation lock. */ }
+    try {
+      const lockRequest = screen.orientation.lock('landscape');
+      if (lockRequest && lockRequest.catch) lockRequest.catch(function () {});
+    } catch (error) { /* Browser may not permit orientation lock. */ }
   } else if (!TOUCH && renderer.domElement.requestPointerLock) {
-    try { renderer.domElement.requestPointerLock(); } catch (error) { /* Pointer lock can be unavailable in previews. */ }
+    try {
+      const lockRequest = renderer.domElement.requestPointerLock();
+      if (lockRequest && lockRequest.catch) lockRequest.catch(function () {});
+    } catch (error) { showToast('Klik layar game untuk mengaktifkan kontrol mouse'); }
   }
   showToast('Selamat datang di Greenland!');
 }
+function pauseGame() {
+  if (!started || paused) return;
+  paused = true;
+  document.body.classList.remove('playing');
+  document.body.classList.add('paused');
+  $('pauseMenu').classList.remove('hidden');
+  joystickX = 0;
+  joystickY = 0;
+  nub.style.transform = '';
+}
+function resumeGame() {
+  if (!started || !paused) return;
+  paused = false;
+  $('pauseMenu').classList.add('hidden');
+  document.body.classList.remove('paused');
+  document.body.classList.add('playing');
+  if (!TOUCH && renderer.domElement.requestPointerLock && document.pointerLockElement !== renderer.domElement) {
+    try {
+      const lockRequest = renderer.domElement.requestPointerLock();
+      if (lockRequest && lockRequest.catch) lockRequest.catch(function () {});
+    } catch (error) { showToast('Kontrol mouse tidak tersedia'); }
+  }
+}
+function backToMenu() {
+  started = false;
+  paused = false;
+  document.body.classList.remove('playing', 'paused');
+  $('pauseMenu').classList.add('hidden');
+  $('settingsOverlay').classList.add('hidden');
+  $('start').classList.remove('hidden');
+  if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock();
+}
 $('enterWorld').addEventListener('click', enterWorld);
+$('openSettings').addEventListener('click', function () { $('settingsOverlay').classList.remove('hidden'); });
+$('closeSettings').addEventListener('click', function () { $('settingsOverlay').classList.add('hidden'); });
+$('resumeGame').addEventListener('click', resumeGame);
+$('backToMenu').addEventListener('click', backToMenu);
+
+document.addEventListener('pointerlockchange', function () {
+  if (started && !TOUCH && document.pointerLockElement !== renderer.domElement) pauseGame();
+});
+document.addEventListener('pointerlockerror', function () {
+  if (started && !TOUCH) showToast('Pointer Lock tidak tersedia di browser ini');
+});
+
+$('renderDistanceSlider').addEventListener('input', function (event) {
+  renderDistanceChunks = Number(event.target.value);
+  $('renderDistanceValue').textContent = renderDistanceChunks + ' CHUNKS';
+  camera.far = renderDistanceChunks * CHUNK_SIZE + 32;
+  camera.updateProjectionMatrix();
+  scene.fog.near = renderDistanceChunks * CHUNK_SIZE * 0.58;
+  scene.fog.far = renderDistanceChunks * CHUNK_SIZE + 32;
+  updateChunkVisibility();
+});
+$('mouseSensitivitySlider').addEventListener('input', function (event) {
+  mouseSensitivity = Number(event.target.value);
+  $('mouseSensitivityValue').textContent = mouseSensitivity.toFixed(1) + '×';
+});
+
+function playMenuSound(kind) {
+  try {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) return;
+    if (!menuAudio) menuAudio = new AudioContextClass();
+    const scheduleTone = function () {
+      if (!menuAudio) return;
+      const oscillator = menuAudio.createOscillator();
+      const gain = menuAudio.createGain();
+      const now = menuAudio.currentTime;
+      oscillator.type = 'square';
+      oscillator.frequency.setValueAtTime(kind === 'hover' ? 680 : 480, now);
+      oscillator.frequency.exponentialRampToValueAtTime(kind === 'hover' ? 820 : 250, now + 0.045);
+      gain.gain.setValueAtTime(kind === 'hover' ? 0.018 : 0.045, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + (kind === 'hover' ? 0.035 : 0.075));
+      oscillator.connect(gain);
+      gain.connect(menuAudio.destination);
+      oscillator.start(now);
+      oscillator.stop(now + (kind === 'hover' ? 0.04 : 0.08));
+    };
+    if (menuAudio.state === 'suspended') {
+      menuAudio.resume().then(scheduleTone).catch(function () {});
+    } else {
+      scheduleTone();
+    }
+  } catch (error) { /* Audio is optional; gameplay must never depend on it. */ }
+}
+document.querySelectorAll('.voxel-button').forEach(function (button) {
+  button.addEventListener('pointerenter', function () {
+    if (audioUnlocked) playMenuSound('hover');
+  });
+  button.addEventListener('pointerdown', function () {
+    audioUnlocked = true;
+    playMenuSound('click');
+  });
+});
+window.addEventListener('keydown', function (event) {
+  if (event.code === 'Escape' && started && !paused) {
+    event.preventDefault();
+    pauseGame();
+  }
+});
 
 function drawMapBase() {
   const canvas = $('miniMap');
@@ -858,7 +1027,7 @@ function updateMapPlayer() {
 }
 
 function updateStats(fps) {
-  $('stats').innerHTML = '<strong>GREENLAND</strong><br>FPS ' + fps + ' · MAP 128×128<br>CHUNKS ' + visibleChunkCount + '/' + chunkMeshes.size + ' · FACES ' + exposedFaceCount + '<br>X ' + player.x.toFixed(1) + ' · Z ' + player.z.toFixed(1);
+  $('stats').innerHTML = '<strong>GREENLAND</strong><br>FPS ' + fps + ' · MAP 128×128<br>CHUNKS ' + visibleChunkCount + '/' + chunkMeshes.size + ' · RD ' + renderDistanceChunks + '<br>X ' + player.x.toFixed(1) + ' · Z ' + player.z.toFixed(1);
 }
 let previousTime = performance.now();
 let frameCount = 0;
@@ -884,7 +1053,7 @@ function gameLoop(now) {
     fpsElapsed = 0;
   }
 
-  if (started) {
+  if (started && !paused) {
     const forward = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) - joystickY;
     const strafe = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + joystickX;
     const magnitude = Math.hypot(forward, strafe);
@@ -919,6 +1088,16 @@ function gameLoop(now) {
     if (mapRefresh > 0.18) { updateMapPlayer(); mapRefresh = 0; }
     chunkRefresh += dt;
     if (chunkRefresh > 0.35) { updateChunkVisibility(); chunkRefresh = 0; }
+  } else if (!started) {
+    // Live main-menu panorama: slowly orbit the same generated voxel landscape.
+    menuOrbitAngle += dt * 0.075;
+    const orbitRadius = 22;
+    camera.position.set(
+      Math.cos(menuOrbitAngle) * orbitRadius,
+      12 + Math.sin(menuOrbitAngle * 0.65) * 1.5,
+      Math.sin(menuOrbitAngle) * orbitRadius
+    );
+    camera.lookAt(menuOrbitTarget);
   }
 
   renderer.render(scene, camera);
@@ -940,7 +1119,11 @@ window.__minelessDebug = {
   getVoxelCount: function () { return worldVoxels.size; },
   getChunkCount: function () { return chunkMeshes.size; },
   getVisibleChunkCount: function () { return visibleChunkCount; },
-  getExposedFaceCount: function () { return exposedFaceCount; }
+  getExposedFaceCount: function () { return exposedFaceCount; },
+  getRenderDistanceChunks: function () { return renderDistanceChunks; },
+  getMouseSensitivity: function () { return mouseSensitivity; },
+  isPaused: function () { return paused; },
+  isStarted: function () { return started; }
 };
 </script>
 </body>
