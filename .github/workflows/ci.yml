@@ -24,6 +24,7 @@ jobs:
           test -f versions/v1.1.html
           test -f versions/v1.2.html
           test -f versions/v1.3.html
+          test -f versions/v1.4.html
           test -f README.md
           echo "Required MineLess files are present."
 
@@ -63,7 +64,7 @@ jobs:
                       self.external = False
                       self.parts = []
 
-          files = [Path("index.html"), Path("versions/v1.1.html"), Path("versions/v1.2.html"), Path("versions/v1.3.html")]
+          files = [Path("index.html"), Path("versions/v1.1.html"), Path("versions/v1.2.html"), Path("versions/v1.3.html"), Path("versions/v1.4.html")]
           count = 0
           for file in files:
               parser = ScriptExtractor()
