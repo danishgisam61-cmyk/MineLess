@@ -49,7 +49,7 @@ function noise(x,z){let a=Math.floor(x),b=Math.floor(z),u=sm(x-a),v=sm(z-b),p=ha
 function hAt(x,z){return Math.max(2,Math.min(9,Math.floor(2+8*(noise(x*.11,z*.11)*.7+noise(x*.23+8,z*.23-4)*.3))))}
 let tops=[],soils=[],rocks=[];for(let x=0;x<N;x++){heights[x]=[];for(let z=0;z<N;z++){let h=heights[x][z]=hAt(x,z);tops.push([x,h,z]);for(let y=1;y<h;y++)(y>=h-3?soils:rocks).push([x,y,z])}}
 function add(list,mat){let m=new THREE.InstancedMesh(geo,mat,list.length),o=new THREE.Object3D();list.forEach((p,i)=>{o.position.set(p[0]-N/2,p[1]-.5,p[2]-N/2);o.updateMatrix();m.setMatrixAt(i,o.matrix)});m.castShadow=m.receiveShadow=true;scene.add(m);return m}
-const topMesh=add(tops,mats),soilMesh=add(soils,dirt),rockMesh=add(rocks,stone);
+scene.userData.blockMeshes={top:add(tops,mats),soil:add(soils,dirt),rock:add(rocks,stone)};
 let floor=new THREE.Mesh(new THREE.PlaneGeometry(300,300),new THREE.MeshLambertMaterial({color:0x78945b}));floor.rotation.x=-Math.PI/2;floor.position.y=-.52;scene.add(floor);
 const player={x:0,z:0,y:heights[20][20]+2};camera.position.set(0,player.y,0);let yaw=0,pitch=0,vy=0,onGround=false;
 const controls=new PointerLockControls(camera,document.body),start=document.querySelector('#start');document.querySelector('#play').onclick=()=>{start.style.display='none';if(!touch)controls.lock()};controls.addEventListener('unlock',()=>{if(!touch)start.style.display='grid'});
@@ -69,11 +69,11 @@ function refreshHotbar(){document.querySelectorAll('.slot').forEach(el=>{const t
 function selectBlock(type){if(!(type in inventory))return;selectedBlock=type;refreshHotbar()}
 document.querySelectorAll('.slot').forEach(el=>el.addEventListener('pointerdown',e=>{e.preventDefault();selectBlock(el.dataset.block)}));
 refreshHotbar();
-function blockAction(place){raycaster.setFromCamera(new THREE.Vector2(0,0),camera);const targets=[topMesh,soilMesh,rockMesh,...placedBlocks];const hit=raycaster.intersectObjects(targets,false)[0];if(!hit)return;
+function blockAction(place){raycaster.setFromCamera(new THREE.Vector2(0,0),camera);const meshes=scene.userData.blockMeshes;const targets=[meshes.top,meshes.soil,meshes.rock,...placedBlocks];const hit=raycaster.intersectObjects(targets,false)[0];if(!hit)return;
  if(place){if(inventory[selectedBlock]<=0)return;const n=hit.face?.normal;if(!n)return;const p=hit.point.clone().addScaledVector(n,.51);const b=new THREE.Mesh(geo,blockMaterials[selectedBlock]);b.position.set(Math.round(p.x),Math.round(p.y),Math.round(p.z));if(placedBlocks.some(q=>q.position.distanceTo(b.position)<.1))return;inventory[selectedBlock]--;b.userData.blockType=selectedBlock;placedBlocks.push(b);scene.add(b);refreshHotbar();return}
- let minedType=hit.object===topMesh?'grass':hit.object===soilMesh?'dirt':hit.object===rockMesh?'stone':hit.object.userData.blockType;
+ let minedType=hit.object===meshes.top?'grass':hit.object===meshes.soil?'dirt':hit.object===meshes.rock?'stone':hit.object.userData.blockType;
  if(hit.object.isInstancedMesh&&Number.isInteger(hit.instanceId)){const obj=hit.object,mat=new THREE.Matrix4();obj.getMatrixAt(hit.instanceId,mat);const pos=new THREE.Vector3().setFromMatrixPosition(mat);const hidden=new THREE.Object3D();hidden.position.set(0,-1000,0);hidden.scale.setScalar(0);hidden.updateMatrix();obj.setMatrixAt(hit.instanceId,hidden.matrix);obj.instanceMatrix.needsUpdate=true;
- const gx=Math.round(pos.x+N/2),gz=Math.round(pos.z+N/2);if(obj===topMesh&&gx>=0&&gz>=0&&gx<N&&gz<N)heights[gx][gz]=Math.max(0,heights[gx][gz]-1);
+ const gx=Math.round(pos.x+N/2),gz=Math.round(pos.z+N/2);if(obj===meshes.top&&gx>=0&&gz>=0&&gx<N&&gz<N)heights[gx][gz]=Math.max(0,heights[gx][gz]-1);
  }else{scene.remove(hit.object);const i=placedBlocks.indexOf(hit.object);if(i>=0)placedBlocks.splice(i,1)}
  if(minedType in inventory){inventory[minedType]++;refreshHotbar()}
 }
