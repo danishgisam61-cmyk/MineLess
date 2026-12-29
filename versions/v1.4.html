@@ -244,7 +244,8 @@ function buildTerrain() {
     const z = worldZ(iz);
     for (let ix = 0; ix < MAP_SIZE; ix++) {
       const x = worldX(ix);
-      const top = terrainHeight(x, z);
+      let top = terrainHeight(x, z);
+      if (Math.abs(x) <= 5 && Math.abs(z) <= 5) top = terrainHeight(0, 0);
       surfaceHeights[mapIndex(ix, iz)] = top;
       for (let y = 0; y <= top; y++) {
         let type = 'stone';
@@ -698,6 +699,7 @@ let frameCount = 0;
 let fpsElapsed = 0;
 let fpsValue = 0;
 let mapRefresh = 0;
+let aimRefresh = 0;
 
 function gameLoop(now) {
   requestAnimationFrame(gameLoop);
@@ -733,7 +735,8 @@ function gameLoop(now) {
     camera.rotation.order = 'YXZ';
     camera.rotation.set(pitch, yaw, 0);
 
-    updateTarget();
+    aimRefresh += dt;
+    if (aimRefresh >= 0.08) { updateTarget(); aimRefresh = 0; }
     mapRefresh += dt;
     if (mapRefresh > 0.18) { updateMapPlayer(); mapRefresh = 0; }
   }
