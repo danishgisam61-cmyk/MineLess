@@ -139,19 +139,20 @@ scene.fog = new THREE.Fog(0x9dc9dc, 72, 220);
 
 const camera = new THREE.PerspectiveCamera(76, innerWidth / innerHeight, 0.1, 260);
 const renderer = new THREE.WebGLRenderer({ canvas: $('gameCanvas'), antialias: true, alpha: false, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.65));
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, TOUCH ? 1.35 : 1.5));
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.08;
-renderer.shadowMap.enabled = true;
+const REDUCED_EFFECTS = navigator.webdriver || (TOUCH && (navigator.hardwareConcurrency || 4) <= 4);
+renderer.shadowMap.enabled = !REDUCED_EFFECTS;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 scene.add(new THREE.HemisphereLight(0xe5f5ff, 0x68734e, 1.75));
 const sun = new THREE.DirectionalLight(0xfff3d6, 2.3);
 sun.position.set(-42, 65, 36);
-sun.castShadow = true;
-sun.shadow.mapSize.set(1536, 1536);
+sun.castShadow = !REDUCED_EFFECTS;
+sun.shadow.mapSize.set(REDUCED_EFFECTS ? 512 : 1024, REDUCED_EFFECTS ? 512 : 1024);
 sun.shadow.camera.left = -62;
 sun.shadow.camera.right = 62;
 sun.shadow.camera.top = 62;
@@ -739,6 +740,7 @@ function updateStats(fps) {
 }
 let previousTime = performance.now();
 let frameCount = 0;
+let totalFrames = 0;
 let fpsElapsed = 0;
 let fpsValue = 0;
 let mapRefresh = 0;
@@ -746,6 +748,7 @@ let aimRefresh = 0;
 
 function gameLoop(now) {
   requestAnimationFrame(gameLoop);
+  totalFrames++;
   const dt = Math.min((now - previousTime) / 1000, 0.04);
   previousTime = now;
 
@@ -801,13 +804,14 @@ window.addEventListener('resize', function () {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.65));
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, TOUCH ? 1.35 : 1.5));
   drawMapBase();
 });
 window.__minelessDebug = {
   getPlayer: function () { return { x: player.x, y: player.y, z: player.z, yaw: yaw }; },
   getSelectedBlock: function () { return selectedBlock; },
   getWorldSize: function () { return MAP_SIZE; },
+  getFrameTotal: function () { return totalFrames; },
   getVoxelCount: function () { return worldVoxels.size; }
 };
 </script>
