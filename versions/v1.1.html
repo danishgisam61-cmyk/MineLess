@@ -19,6 +19,7 @@ button{border:0;border-radius:12px;padding:14px 20px;background:#79c56b;font-wei
 <div id="stick"><div id="nub"></div></div><div id="look"></div>
 <button class="action" id="jump">LOMPAT</button>
 <div id="start"><div id="panel"><h1>MINELESS</h1><b>V1.1 · Mobile Controls</b><p>HP/iPad: joystick kiri untuk bergerak, geser sisi kanan untuk melihat, tombol lompat.</p><p>PC: WASD + mouse + Space.</p><button id="play">MULAI MAIN</button></div></div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 import {PointerLockControls} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/PointerLockControls.js';
@@ -41,7 +42,7 @@ add(tops,mats);add(soils,dirt);add(rocks,stone);
 let floor=new THREE.Mesh(new THREE.PlaneGeometry(300,300),new THREE.MeshLambertMaterial({color:0x78945b}));floor.rotation.x=-Math.PI/2;floor.position.y=-.52;scene.add(floor);
 const player={x:0,z:0,y:heights[20][20]+2};camera.position.set(0,player.y,0);let yaw=0,pitch=0,vy=0,onGround=false;
 const controls=new PointerLockControls(camera,document.body),start=document.querySelector('#start');document.querySelector('#play').onclick=()=>{start.style.display='none';if(!touch)controls.lock()};controls.addEventListener('unlock',()=>{if(!touch)start.style.display='grid'});
-const keys={};addEventListener('keydown',e=>{keys[e.code]=true});addEventListener('keyup',e=>keys[e.code]=false);
+const keys={};addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='Space'){e.preventDefault();jump()}});addEventListener('keyup',e=>keys[e.code]=false);
 function ground(x,z){let a=Math.floor(x+N/2),b=Math.floor(z+N/2);return a>=0&&b>=0&&a<N&&b<N?heights[a][b]:0}
 let mx=0,my=0,stick=document.querySelector('#stick'),nub=document.querySelector('#nub'),sid=null,lid=null,lx=0,ly=0;
 stick.onpointerdown=e=>{sid=e.pointerId;stick.setPointerCapture(sid);moveStick(e)};stick.onpointermove=e=>{if(e.pointerId===sid)moveStick(e)};
