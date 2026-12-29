@@ -1,0 +1,768 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#243c35">
+<title>MineLess V1.4 — Landscape Survival</title>
+<style>
+:root{color-scheme:dark;--panel:rgba(18,31,32,.82);--line:rgba(255,255,255,.22);--gold:#ffe47a;--green:#8cca56}
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;height:100dvh;overflow:hidden;background:#9ac8dc;color:#fff;font:14px/1.35 system-ui,-apple-system,Segoe UI,Arial,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+#gameCanvas{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:0;outline:0}
+button{font:inherit;color:inherit;touch-action:none;-webkit-tap-highlight-color:transparent}
+.glass{background:var(--panel);border:1px solid var(--line);box-shadow:0 5px 18px #0004,inset 0 1px #ffffff16;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+#hud{position:fixed;z-index:4;left:12px;top:12px;display:flex;align-items:flex-start;gap:9px;pointer-events:none}
+#brandMark{padding:8px 12px;border-radius:10px;font-weight:1000;letter-spacing:1px;font-size:15px;text-shadow:0 2px #243321}
+#brandMark span{color:#a8e46c}
+#stats{padding:8px 11px;border-radius:10px;color:#eaf4df;font-size:11px;line-height:1.55;min-width:128px}
+#stats strong{color:#fff;font-size:12px}
+#mapPanel{position:fixed;z-index:4;right:12px;top:12px;padding:7px;border-radius:12px;pointer-events:none}
+#mapLabel{text-align:center;font-size:9px;font-weight:900;letter-spacing:1.5px;color:#e5efd9;margin-bottom:5px}
+#miniMap{display:block;width:104px;height:104px;border:1px solid #ffffff66;border-radius:6px;background:#66874e;image-rendering:pixelated}
+#crosshair{position:fixed;left:50%;top:50%;width:18px;height:18px;z-index:3;transform:translate(-50%,-50%);pointer-events:none}
+#crosshair:before,#crosshair:after{content:"";position:absolute;background:#fff;box-shadow:0 1px 2px #000}
+#crosshair:before{width:2px;height:18px;left:8px;top:0}
+#crosshair:after{height:2px;width:18px;left:0;top:8px}
+#targetHint{position:fixed;z-index:4;left:50%;top:calc(50% + 19px);transform:translateX(-50%);font-size:10px;color:#fff;text-shadow:0 1px 3px #000;white-space:nowrap;pointer-events:none}
+#hotbar{position:fixed;z-index:6;left:50%;bottom:max(10px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:5px;padding:7px;border-radius:12px;max-width:calc(100vw - 24px)}
+.slot{position:relative;width:64px;height:62px;min-width:0;border:2px solid #d4d8c8;border-radius:7px;background:linear-gradient(145deg,#273d39eF,#182a2aef);box-shadow:inset 0 0 0 2px #16221d,0 3px 0 #101b19;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:3px;cursor:pointer}
+.slot.selected{border:3px solid var(--gold);background:linear-gradient(145deg,#627348f5,#354b35f5);box-shadow:0 0 0 2px #4c3d17,0 0 15px #ffe47a75,inset 0 0 0 1px #fff7}
+.slot .num{position:absolute;top:2px;left:5px;font-size:9px;color:#e6e9df;text-shadow:0 1px #000}
+.slot .blockIcon{width:21px;height:21px;border:2px solid #17201b;box-shadow:inset 3px 3px #ffffff44,inset -3px -3px #0004}
+.slot .blockName{font-size:9px;color:#eef2e7;font-weight:800;line-height:1}
+.slot .count{position:absolute;right:5px;bottom:3px;font-size:10px;font-weight:900;color:white;text-shadow:0 1px 2px #000}
+.icon-grass{background:linear-gradient(#70a94a 0 32%,#8b6844 32% 100%)}
+.icon-dirt{background:linear-gradient(135deg,#a07a50,#67472f)}
+.icon-stone{background:linear-gradient(135deg,#b6b8b3,#666c70)}
+.icon-wood{background:repeating-linear-gradient(90deg,#9b7044 0 4px,#68472d 4px 7px)}
+.icon-leaves{background:linear-gradient(135deg,#91c45c,#356f39)}
+#hint{position:fixed;z-index:4;left:50%;bottom:87px;transform:translateX(-50%);padding:6px 11px;border-radius:8px;background:#172824b8;color:#e8f0df;font-size:10px;white-space:nowrap;pointer-events:none}
+#joystickPad{display:none;position:fixed;z-index:5;left:max(20px,env(safe-area-inset-left));bottom:92px;width:124px;height:124px;border:2px solid #ffffff75;border-radius:50%;background:radial-gradient(circle,#ffffff12,#102a2b88);box-shadow:inset 0 0 15px #0004;touch-action:none}
+#joystickPad:before{content:"";position:absolute;inset:17px;border:1px dashed #ffffff3c;border-radius:50%}
+#joystickNub{position:absolute;left:35px;top:35px;width:50px;height:50px;border:2px solid #ffffffaa;border-radius:50%;background:linear-gradient(145deg,#e8eddfdf,#a2b3a3c9);box-shadow:0 3px 9px #0007;pointer-events:none}
+#lookZone{display:none;position:fixed;z-index:1;right:0;top:82px;width:51%;bottom:174px;touch-action:none}
+#touchActions{display:none;position:fixed;z-index:6;right:max(16px,env(safe-area-inset-right));bottom:91px;align-items:flex-end;gap:10px}
+.actionColumn{display:flex;flex-direction:column;gap:9px}
+.action{width:62px;height:62px;border-radius:50%;border:2px solid #ffffffb8;background:linear-gradient(145deg,#344a43eF,#1b2d2ceF);box-shadow:0 4px 0 #101a18,0 6px 14px #0006,inset 0 2px #ffffff30;font-size:10px;font-weight:1000;letter-spacing:.3px;text-shadow:0 1px 2px #000;display:grid;place-items:center;cursor:pointer}
+.action.primary{width:70px;height:70px;border-color:#f6e49b;background:linear-gradient(145deg,#829c50,#445e32);font-size:11px}
+.action:active{transform:translateY(2px);filter:brightness(1.2)}
+#rotateNotice{display:none;position:fixed;inset:0;z-index:30;background:linear-gradient(145deg,#182e2d,#304c3e);place-items:center;text-align:center;padding:28px}
+.rotateCard{max-width:340px;padding:25px;border:1px solid #ffffff3d;border-radius:18px;background:#0e1f1dc9;box-shadow:0 12px 35px #0008}
+.rotateIcon{font-size:52px;line-height:1.3}
+.rotateCard h2{margin:8px 0;font-size:22px}
+.rotateCard p{color:#c5d5c6;font-size:13px}
+#start{position:fixed;inset:0;z-index:15;display:grid;place-items:center;padding:20px;background:linear-gradient(180deg,#0d1b1a77,#08110eaa)}
+#start.hidden{display:none}
+#startPanel{width:min(480px,94vw);padding:25px 24px 22px;border-radius:17px;text-align:center;background:linear-gradient(145deg,#334d43ed,#172e2ceF);border:1px solid #ffffff4d;box-shadow:0 14px 40px #0008,inset 0 1px #ffffff30}
+#startPanel h1{margin:0;color:#f5f0d8;font-size:clamp(34px,7vw,53px);font-weight:1000;letter-spacing:-2px;text-shadow:3px 4px #273626}
+#startPanel h1 span{color:#a4df66}
+#startPanel .version{margin:5px 0 15px;color:#c6d9b4;font-size:11px;letter-spacing:2px;font-weight:900}
+#startPanel p{margin:8px 0;color:#e0eadb;font-size:12px;line-height:1.55}
+#enterWorld{width:100%;margin-top:13px;padding:14px 18px;border:2px solid #c5e49a;border-radius:9px;background:linear-gradient(#8dbd5c,#548437);box-shadow:0 4px 0 #294522,0 7px 14px #0005;color:white;font-size:15px;font-weight:1000;letter-spacing:1px;text-shadow:0 2px #365125;cursor:pointer}
+#enterWorld:active{transform:translateY(2px);box-shadow:0 2px 0 #294522}
+#startNote{font-size:10px!important;color:#afc1ae!important;margin-top:14px!important}
+#toast{position:fixed;z-index:12;left:50%;top:75px;transform:translate(-50%,-8px);padding:9px 14px;border-radius:9px;background:#172825eF;border:1px solid #ffffff3c;color:#fff;font-size:11px;opacity:0;pointer-events:none;transition:opacity .18s,transform .18s}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+@media(pointer:coarse){#joystickPad,#lookZone,#touchActions{display:block}#hint{display:none}}
+@media(pointer:fine){#hint{display:block}}
+@media(orientation:portrait) and (pointer:coarse){#rotateNotice{display:grid}}
+@media(max-width:700px) and (orientation:landscape){
+  #hud{left:7px;top:7px;gap:5px}#brandMark{padding:6px 8px;font-size:12px}#stats{padding:5px 8px;font-size:9px;min-width:106px}
+  #mapPanel{right:7px;top:7px;padding:5px}#miniMap{width:78px;height:78px}#mapLabel{font-size:8px;margin-bottom:3px}
+  #hotbar{bottom:6px;gap:3px;padding:5px}.slot{width:55px;height:53px}.slot .blockName{font-size:8px}.slot .blockIcon{width:17px;height:17px}
+  #joystickPad{width:106px;height:106px;left:14px;bottom:71px}#joystickNub{left:29px;top:29px;width:44px;height:44px}
+  #touchActions{right:12px;bottom:70px;gap:7px}.action{width:52px;height:52px;font-size:9px}.action.primary{width:60px;height:60px}
+  #lookZone{top:70px;bottom:136px}
+}
+@media(min-width:701px) and (pointer:coarse){
+  #joystickPad{width:140px;height:140px;bottom:100px}
+  #joystickNub{left:42px;top:42px}
+  #touchActions{bottom:105px}
+}
+</style>
+</head>
+<body>
+<canvas id="gameCanvas" aria-label="Dunia game MineLess"></canvas>
+<div id="hud">
+  <div id="brandMark" class="glass">MINE<span>LESS</span> <small>1.4</small></div>
+  <div id="stats" class="glass"><strong>WORLD: GREENLAND</strong><br>Menyiapkan dunia...</div>
+</div>
+<div id="mapPanel" class="glass"><div id="mapLabel">WORLD MAP · 80×80</div><canvas id="miniMap" width="160" height="160"></canvas></div>
+<div id="crosshair"></div><div id="targetHint">Arahkan ke blok</div>
+<div id="hint" class="glass">WASD bergerak · Mouse melihat · Space lompat · Klik kiri hancur · Klik kanan pasang · 1–5 pilih blok</div>
+<div id="lookZone" aria-label="Area untuk melihat"></div>
+<div id="joystickPad" aria-label="Joystick gerak"><div id="joystickNub"></div></div>
+<div id="touchActions">
+  <div class="actionColumn"><button class="action" id="breakBtn">HANCUR</button><button class="action" id="placeBtn">PASANG</button></div>
+  <button class="action primary" id="jumpBtn">LOMPAT</button>
+</div>
+<div id="hotbar" class="glass" aria-label="Hotbar">
+  <button class="slot selected" data-type="grass" aria-pressed="true"><span class="num">1</span><i class="blockIcon icon-grass"></i><span class="blockName">Rumput</span><b class="count" id="count-grass">64</b></button>
+  <button class="slot" data-type="dirt" aria-pressed="false"><span class="num">2</span><i class="blockIcon icon-dirt"></i><span class="blockName">Tanah</span><b class="count" id="count-dirt">64</b></button>
+  <button class="slot" data-type="stone" aria-pressed="false"><span class="num">3</span><i class="blockIcon icon-stone"></i><span class="blockName">Batu</span><b class="count" id="count-stone">64</b></button>
+  <button class="slot" data-type="wood" aria-pressed="false"><span class="num">4</span><i class="blockIcon icon-wood"></i><span class="blockName">Kayu</span><b class="count" id="count-wood">32</b></button>
+  <button class="slot" data-type="leaves" aria-pressed="false"><span class="num">5</span><i class="blockIcon icon-leaves"></i><span class="blockName">Daun</span><b class="count" id="count-leaves">32</b></button>
+</div>
+<div id="toast"></div>
+<div id="start">
+  <section id="startPanel">
+    <h1>MINE<span>LESS</span></h1>
+    <div class="version">V1.4 · LANDSCAPE SURVIVAL</div>
+    <p>Dunia diperluas menjadi 80×80 blok, terrain berbukit, pepohonan, dan sistem blok yang lebih presisi.</p>
+    <p><b>PC:</b> WASD · Mouse · Space · klik kiri/kanan<br><b>HP/Tablet:</b> joystick kiri · geser area kanan · tombol aksi</p>
+    <button id="enterWorld">▶ MASUK KE DUNIA</button>
+    <p id="startNote">Gunakan perangkat dalam posisi landscape untuk pengalaman terbaik.</p>
+  </section>
+</div>
+<div id="rotateNotice">
+  <section class="rotateCard">
+    <div class="rotateIcon">↻</div>
+    <h2>Putar Perangkat</h2>
+    <p>MineLess V1.4 dirancang untuk dimainkan dalam posisi horizontal (landscape).</p>
+  </section>
+</div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+
+const $ = id => document.getElementById(id);
+const MAP_SIZE = 80;
+const HALF = MAP_SIZE / 2;
+const MAX_Y = 20;
+const PLAYER_HEIGHT = 1.72;
+const PLAYER_RADIUS = 0.27;
+const TOUCH = matchMedia('(pointer: coarse)').matches;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x9dc9dc);
+scene.fog = new THREE.Fog(0x9dc9dc, 72, 220);
+
+const camera = new THREE.PerspectiveCamera(76, innerWidth / innerHeight, 0.1, 260);
+const renderer = new THREE.WebGLRenderer({ canvas: $('gameCanvas'), antialias: true, alpha: false, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.65));
+renderer.setSize(innerWidth, innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.08;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+scene.add(new THREE.HemisphereLight(0xe5f5ff, 0x68734e, 1.75));
+const sun = new THREE.DirectionalLight(0xfff3d6, 2.3);
+sun.position.set(-42, 65, 36);
+sun.castShadow = true;
+sun.shadow.mapSize.set(1536, 1536);
+sun.shadow.camera.left = -62;
+sun.shadow.camera.right = 62;
+sun.shadow.camera.top = 62;
+sun.shadow.camera.bottom = -62;
+sun.shadow.camera.near = 1;
+sun.shadow.camera.far = 180;
+sun.shadow.bias = -0.00035;
+scene.add(sun);
+
+const worldVoxels = new Map();
+const surfaceHeights = new Int16Array(MAP_SIZE * MAP_SIZE);
+surfaceHeights.fill(-1);
+const instancedMeshes = {};
+const dynamicBlocks = [];
+const voxelGeometry = new THREE.BoxGeometry(1, 1, 1);
+
+function voxelKey(x, y, z) { return x + ',' + y + ',' + z; }
+function worldX(ix) { return ix - HALF; }
+function worldZ(iz) { return iz - HALF; }
+function mapIndex(ix, iz) { return iz * MAP_SIZE + ix; }
+function keyParts(key) { return key.split(',').map(Number); }
+
+function seededHash(x, z) {
+  const n = Math.sin(x * 127.1 + z * 311.7 + 17.3) * 43758.5453123;
+  return n - Math.floor(n);
+}
+function smooth(t) { return t * t * (3 - 2 * t); }
+function lerp(a, b, t) { return a + (b - a) * t; }
+function noise(x, z) {
+  const ix = Math.floor(x), iz = Math.floor(z);
+  const u = smooth(x - ix), v = smooth(z - iz);
+  const a = seededHash(ix, iz), b = seededHash(ix + 1, iz);
+  const c = seededHash(ix, iz + 1), d = seededHash(ix + 1, iz + 1);
+  return lerp(lerp(a, b, u), lerp(c, d, u), v);
+}
+function terrainHeight(x, z) {
+  const broad = noise(x * 0.038, z * 0.038);
+  const detail = noise(x * 0.115 + 18, z * 0.115 - 11);
+  const ridge = 1 - Math.abs(noise(x * 0.025 - 9, z * 0.025 + 5) * 2 - 1);
+  return Math.max(3, Math.min(13, Math.floor(3 + broad * 4.5 + detail * 2.2 + ridge * 1.8)));
+}
+
+function makeTexture(base, colors, seed, grassBand) {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 16;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = base;
+  ctx.fillRect(0, 0, 16, 16);
+  let state = seed >>> 0;
+  for (let i = 0; i < 78; i++) {
+    state = (state * 1664525 + 1013904223) >>> 0;
+    ctx.fillStyle = colors[state % colors.length];
+    ctx.globalAlpha = 0.48 + (state % 4) * 0.1;
+    ctx.fillRect((state >>> 8) % 16, (state >>> 16) % 16, 1 + (state % 2), 1 + ((state >>> 4) % 2));
+  }
+  ctx.globalAlpha = 1;
+  if (grassBand) {
+    ctx.fillStyle = '#78a94c';
+    ctx.fillRect(0, 0, 16, 4);
+    ctx.fillStyle = '#9ac86a';
+    ctx.fillRect(0, 3, 16, 1);
+    ctx.fillStyle = '#5e8b3c';
+    ctx.fillRect(0, 4, 16, 1);
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.magFilter = THREE.NearestFilter;
+  texture.minFilter = THREE.NearestFilter;
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+const dirtMat = new THREE.MeshLambertMaterial({ map: makeTexture('#806044', ['#6d5038', '#9a7650', '#76573d'], 12) });
+const grassTop = new THREE.MeshLambertMaterial({ map: makeTexture('#6f9d4e', ['#8fb65e', '#52783c', '#a0bd6b'], 4) });
+const grassSide = new THREE.MeshLambertMaterial({ map: makeTexture('#806044', ['#6b5038', '#9a7650', '#668c45'], 8, true) });
+const stoneMat = new THREE.MeshLambertMaterial({ map: makeTexture('#858b8c', ['#6c7375', '#a4a7a2', '#777e80'], 22) });
+const woodMat = new THREE.MeshLambertMaterial({ map: makeTexture('#94683e', ['#62452d', '#b1844e', '#795331'], 39) });
+const leavesMat = new THREE.MeshLambertMaterial({ map: makeTexture('#4d873f', ['#76a94e', '#326b36', '#8bbf58'], 51) });
+const blockMaterials = {
+  grass: [grassSide, grassSide, grassTop, dirtMat, grassSide, grassSide],
+  dirt: dirtMat,
+  stone: stoneMat,
+  wood: woodMat,
+  leaves: leavesMat
+};
+
+function addVoxel(x, y, z, type, ground) {
+  worldVoxels.set(voxelKey(x, y, z), { type: type, ground: !!ground, dynamic: null });
+}
+function buildTerrain() {
+  for (let iz = 0; iz < MAP_SIZE; iz++) {
+    const z = worldZ(iz);
+    for (let ix = 0; ix < MAP_SIZE; ix++) {
+      const x = worldX(ix);
+      const top = terrainHeight(x, z);
+      surfaceHeights[mapIndex(ix, iz)] = top;
+      for (let y = 0; y <= top; y++) {
+        let type = 'stone';
+        if (y === top) type = 'grass';
+        else if (y >= top - 3) type = 'dirt';
+        addVoxel(x, y, z, type, true);
+      }
+    }
+  }
+  // Small tree clusters; keep the spawn clearing open.
+  for (let iz = 5; iz < MAP_SIZE - 5; iz += 1) {
+    const z = worldZ(iz);
+    for (let ix = 5; ix < MAP_SIZE - 5; ix += 1) {
+      const x = worldX(ix);
+      if (Math.abs(x) < 8 && Math.abs(z) < 8) continue;
+      if (seededHash(x * 13 + 41, z * 7 - 19) < 0.993) continue;
+      const top = surfaceHeights[mapIndex(ix, iz)];
+      if (top < 5) continue;
+      const trunkHeight = 3 + Math.floor(seededHash(x + 81, z - 24) * 2);
+      for (let y = 1; y <= trunkHeight; y++) {
+        const key = voxelKey(x, top + y, z);
+        if (!worldVoxels.has(key)) {
+          worldVoxels.set(key, { type: 'wood', ground: false, dynamic: null });
+        }
+      }
+      const crown = top + trunkHeight;
+      for (let dy = -1; dy <= 2; dy++) {
+        const radius = dy === 2 ? 1 : 2;
+        for (let dx = -radius; dx <= radius; dx++) {
+          for (let dz = -radius; dz <= radius; dz++) {
+            if (Math.abs(dx) + Math.abs(dz) > radius * 2) continue;
+            const key = voxelKey(x + dx, crown + dy, z + dz);
+            if (!worldVoxels.has(key)) {
+              worldVoxels.set(key, { type: 'leaves', ground: false, dynamic: null });
+            }
+          }
+        }
+      }
+    }
+  }
+}
+buildTerrain();
+
+function createInstancedWorld() {
+  const lists = { grass: [], dirt: [], stone: [], wood: [], leaves: [] };
+  for (const [key, voxel] of worldVoxels.entries()) {
+    lists[voxel.type].push(key);
+  }
+  for (const type of Object.keys(lists)) {
+    const keys = lists[type];
+    const mesh = new THREE.InstancedMesh(voxelGeometry, blockMaterials[type], keys.length);
+    mesh.userData.blockType = type;
+    mesh.userData.voxelKeys = keys;
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    const object = new THREE.Object3D();
+    for (let i = 0; i < keys.length; i++) {
+      const position = keyParts(keys[i]);
+      object.position.set(position[0], position[1], position[2]);
+      object.rotation.set(0, 0, 0);
+      object.scale.set(1, 1, 1);
+      object.updateMatrix();
+      mesh.setMatrixAt(i, object.matrix);
+    }
+    mesh.castShadow = type !== 'leaves';
+    mesh.receiveShadow = true;
+    mesh.frustumCulled = true;
+    scene.add(mesh);
+    instancedMeshes[type] = mesh;
+  }
+}
+createInstancedWorld();
+
+const groundPlane = new THREE.Mesh(
+  new THREE.PlaneGeometry(260, 260),
+  new THREE.MeshLambertMaterial({ color: 0x78935e })
+);
+groundPlane.rotation.x = -Math.PI / 2;
+groundPlane.position.y = -0.54;
+groundPlane.receiveShadow = true;
+scene.add(groundPlane);
+
+function surfaceAt(x, z) {
+  const ix = Math.round(x + HALF);
+  const iz = Math.round(z + HALF);
+  if (ix < 0 || iz < 0 || ix >= MAP_SIZE || iz >= MAP_SIZE) return -100;
+  return surfaceHeights[mapIndex(ix, iz)] + 0.5;
+}
+function refreshColumn(ix, iz) {
+  let top = -1;
+  const x = worldX(ix), z = worldZ(iz);
+  for (let y = MAX_Y + 4; y >= 0; y--) {
+    const voxel = worldVoxels.get(voxelKey(x, y, z));
+    if (voxel && voxel.ground) { top = y; break; }
+  }
+  surfaceHeights[mapIndex(ix, iz)] = top;
+}
+function bodyBlocked(x, z, feetY) {
+  const samples = [
+    [x - PLAYER_RADIUS, z - PLAYER_RADIUS],
+    [x + PLAYER_RADIUS, z - PLAYER_RADIUS],
+    [x - PLAYER_RADIUS, z + PLAYER_RADIUS],
+    [x + PLAYER_RADIUS, z + PLAYER_RADIUS]
+  ];
+  const yStart = Math.floor(feetY + 0.53);
+  const yEnd = Math.floor(feetY + PLAYER_HEIGHT - 0.08);
+  for (const sample of samples) {
+    const ix = Math.round(sample[0] + HALF), iz = Math.round(sample[1] + HALF);
+    if (ix < 0 || iz < 0 || ix >= MAP_SIZE || iz >= MAP_SIZE) return true;
+    const wx = worldX(ix), wz = worldZ(iz);
+    for (let y = yStart; y <= yEnd; y++) {
+      const voxel = worldVoxels.get(voxelKey(wx, y, wz));
+      if (voxel && !voxel.ground) return true;
+    }
+  }
+  return false;
+}
+function canMoveTo(x, z, feetY) {
+  const offsets = [
+    [-PLAYER_RADIUS, -PLAYER_RADIUS], [PLAYER_RADIUS, -PLAYER_RADIUS],
+    [-PLAYER_RADIUS, PLAYER_RADIUS], [PLAYER_RADIUS, PLAYER_RADIUS]
+  ];
+  for (const offset of offsets) {
+    const floor = surfaceAt(x + offset[0], z + offset[1]);
+    if (floor <= -50 || floor > feetY + 0.62) return false;
+  }
+  return !bodyBlocked(x, z, feetY);
+}
+
+const player = { x: 0, z: 0, y: surfaceAt(0, 0), velocityY: 0, onGround: true };
+let yaw = 0;
+let pitch = 0;
+let started = false;
+camera.position.set(player.x, player.y + PLAYER_HEIGHT - 0.1, player.z);
+camera.rotation.order = 'YXZ';
+camera.rotation.set(pitch, yaw, 0);
+
+const raycaster = new THREE.Raycaster();
+raycaster.far = 7.5;
+const screenCenter = new THREE.Vector2(0, 0);
+const blockOutline = new THREE.LineSegments(
+  new THREE.EdgesGeometry(new THREE.BoxGeometry(1.015, 1.015, 1.015)),
+  new THREE.LineBasicMaterial({ color: 0xfff4bf, depthTest: true })
+);
+blockOutline.visible = false;
+blockOutline.renderOrder = 4;
+scene.add(blockOutline);
+let currentTarget = null;
+
+function objectBlockInfo(hit) {
+  const object = hit.object;
+  if (object.isInstancedMesh) {
+    const key = object.userData.voxelKeys[hit.instanceId];
+    if (!key) return null;
+    const voxel = worldVoxels.get(key);
+    if (!voxel) return null;
+    return { key: key, type: voxel.type, voxel: voxel, instanced: true, instanceId: hit.instanceId, object: object };
+  }
+  const key = object.userData.voxelKey;
+  if (!key) return null;
+  const voxel = worldVoxels.get(key);
+  if (!voxel) return null;
+  return { key: key, type: voxel.type, voxel: voxel, instanced: false, object: object };
+}
+function updateTarget() {
+  raycaster.setFromCamera(screenCenter, camera);
+  const targets = Object.values(instancedMeshes).concat(dynamicBlocks);
+  const hits = raycaster.intersectObjects(targets, false);
+  currentTarget = null;
+  blockOutline.visible = false;
+  for (const hit of hits) {
+    const info = objectBlockInfo(hit);
+    if (!info) continue;
+    const position = keyParts(info.key);
+    blockOutline.position.set(position[0], position[1], position[2]);
+    blockOutline.visible = true;
+    currentTarget = { hit: hit, info: info };
+    break;
+  }
+  $('targetHint').textContent = currentTarget ? 'Blok: ' + blockNames[currentTarget.info.type] : 'Arahkan ke blok';
+}
+
+const inventory = { grass: 64, dirt: 64, stone: 64, wood: 32, leaves: 32 };
+const blockNames = { grass: 'Rumput', dirt: 'Tanah', stone: 'Batu', wood: 'Kayu', leaves: 'Daun' };
+let selectedBlock = 'grass';
+function updateHotbar() {
+  document.querySelectorAll('.slot').forEach(function (slot) {
+    const type = slot.dataset.type;
+    const selected = type === selectedBlock;
+    slot.classList.toggle('selected', selected);
+    slot.setAttribute('aria-pressed', String(selected));
+    $('count-' + type).textContent = inventory[type];
+  });
+}
+function selectBlock(type) {
+  if (!(type in inventory)) return;
+  selectedBlock = type;
+  updateHotbar();
+}
+document.querySelectorAll('.slot').forEach(function (slot) {
+  slot.addEventListener('click', function () { selectBlock(slot.dataset.type); });
+});
+updateHotbar();
+
+let toastTimer = null;
+function showToast(message) {
+  $('toast').textContent = message;
+  $('toast').classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { $('toast').classList.remove('show'); }, 1450);
+}
+function updateWorldBlock(info, remove) {
+  if (info.instanced) {
+    const hidden = new THREE.Object3D();
+    hidden.position.set(0, -500, 0);
+    hidden.scale.set(0, 0, 0);
+    hidden.updateMatrix();
+    info.object.setMatrixAt(info.instanceId, hidden.matrix);
+    info.object.instanceMatrix.needsUpdate = true;
+  } else {
+    scene.remove(info.object);
+    const index = dynamicBlocks.indexOf(info.object);
+    if (index >= 0) dynamicBlocks.splice(index, 1);
+  }
+  worldVoxels.delete(info.key);
+  const position = keyParts(info.key);
+  if (info.voxel.ground) {
+    const ix = Math.round(position[0] + HALF);
+    const iz = Math.round(position[2] + HALF);
+    refreshColumn(ix, iz);
+  }
+}
+function blockAction(place) {
+  if (!started) return;
+  if (!currentTarget) {
+    showToast('Tidak ada blok dalam jangkauan');
+    return;
+  }
+  const hit = currentTarget.hit;
+  const info = currentTarget.info;
+  const position = keyParts(info.key);
+  if (place) {
+    if (inventory[selectedBlock] <= 0) {
+      showToast('Stok ' + blockNames[selectedBlock] + ' habis');
+      return;
+    }
+    if (!hit.face) return;
+    const normal = hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
+    const targetX = Math.round(hit.point.x + normal.x * 0.51);
+    const targetY = Math.round(hit.point.y + normal.y * 0.51);
+    const targetZ = Math.round(hit.point.z + normal.z * 0.51);
+    const key = voxelKey(targetX, targetY, targetZ);
+    if (targetY < 0 || targetY > MAX_Y + 5 || worldVoxels.has(key)) {
+      showToast('Ruang blok tidak kosong');
+      return;
+    }
+    const intersectsPlayer =
+      Math.abs(targetX - player.x) < 0.78 &&
+      Math.abs(targetZ - player.z) < 0.78 &&
+      targetY + 0.5 > player.y + 0.05 &&
+      targetY - 0.5 < player.y + PLAYER_HEIGHT - 0.08;
+    if (intersectsPlayer) {
+      showToast('Tidak bisa memasang blok di posisi pemain');
+      return;
+    }
+    const block = new THREE.Mesh(voxelGeometry, blockMaterials[selectedBlock]);
+    block.position.set(targetX, targetY, targetZ);
+    block.castShadow = selectedBlock !== 'leaves';
+    block.receiveShadow = true;
+    block.userData.voxelKey = key;
+    block.userData.blockType = selectedBlock;
+    scene.add(block);
+    dynamicBlocks.push(block);
+    worldVoxels.set(key, { type: selectedBlock, ground: true, dynamic: block });
+    const ix = Math.round(targetX + HALF), iz = Math.round(targetZ + HALF);
+    if (ix >= 0 && iz >= 0 && ix < MAP_SIZE && iz < MAP_SIZE && targetY > surfaceHeights[mapIndex(ix, iz)]) {
+      surfaceHeights[mapIndex(ix, iz)] = targetY;
+    }
+    inventory[selectedBlock]--;
+    updateHotbar();
+    showToast(blockNames[selectedBlock] + ' dipasang');
+    updateTarget();
+    return;
+  }
+  updateWorldBlock(info, true);
+  inventory[info.type] = (inventory[info.type] || 0) + 1;
+  updateHotbar();
+  showToast(blockNames[info.type] + ' dihancurkan');
+  currentTarget = null;
+  blockOutline.visible = false;
+  updateTarget();
+}
+
+$('breakBtn').addEventListener('pointerdown', function (event) { event.preventDefault(); blockAction(false); });
+$('placeBtn').addEventListener('pointerdown', function (event) { event.preventDefault(); blockAction(true); });
+$('jumpBtn').addEventListener('pointerdown', function (event) { event.preventDefault(); jump(); });
+$('gameCanvas').addEventListener('contextmenu', function (event) { event.preventDefault(); });
+$('gameCanvas').addEventListener('pointerdown', function (event) {
+  if (!started || TOUCH) return;
+  if (event.button === 0) blockAction(false);
+  if (event.button === 2) blockAction(true);
+  if (document.pointerLockElement !== renderer.domElement && renderer.domElement.requestPointerLock) {
+    renderer.domElement.requestPointerLock();
+  }
+});
+
+const keys = {};
+window.addEventListener('keydown', function (event) {
+  keys[event.code] = true;
+  if (event.code === 'Space') { event.preventDefault(); jump(); }
+  if (event.code === 'Digit1') selectBlock('grass');
+  if (event.code === 'Digit2') selectBlock('dirt');
+  if (event.code === 'Digit3') selectBlock('stone');
+  if (event.code === 'Digit4') selectBlock('wood');
+  if (event.code === 'Digit5') selectBlock('leaves');
+});
+window.addEventListener('keyup', function (event) { keys[event.code] = false; });
+window.addEventListener('blur', function () {
+  Object.keys(keys).forEach(function (key) { keys[key] = false; });
+  joystickX = 0; joystickY = 0;
+});
+
+function applyLook(dx, dy, sensitivity) {
+  yaw -= dx * sensitivity;
+  pitch = Math.max(-1.32, Math.min(1.32, pitch - dy * sensitivity));
+  camera.rotation.order = 'YXZ';
+  camera.rotation.set(pitch, yaw, 0);
+}
+document.addEventListener('mousemove', function (event) {
+  if (started && !TOUCH && document.pointerLockElement === renderer.domElement) {
+    applyLook(event.movementX, event.movementY, 0.0024);
+  }
+});
+
+let joystickX = 0;
+let joystickY = 0;
+let joystickPointer = null;
+const pad = $('joystickPad');
+const nub = $('joystickNub');
+function moveJoystick(event) {
+  const rect = pad.getBoundingClientRect();
+  let dx = event.clientX - rect.left - rect.width / 2;
+  let dy = event.clientY - rect.top - rect.height / 2;
+  const limit = rect.width * 0.32;
+  const length = Math.hypot(dx, dy);
+  if (length > limit) { dx *= limit / length; dy *= limit / length; }
+  joystickX = dx / limit;
+  joystickY = dy / limit;
+  nub.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
+}
+function releaseJoystick() {
+  joystickPointer = null;
+  joystickX = 0; joystickY = 0;
+  nub.style.transform = '';
+}
+pad.addEventListener('pointerdown', function (event) {
+  event.preventDefault();
+  joystickPointer = event.pointerId;
+  pad.setPointerCapture(event.pointerId);
+  moveJoystick(event);
+});
+pad.addEventListener('pointermove', function (event) {
+  if (event.pointerId === joystickPointer) moveJoystick(event);
+});
+pad.addEventListener('pointerup', releaseJoystick);
+pad.addEventListener('pointercancel', releaseJoystick);
+
+let lookPointer = null;
+let lastLookX = 0;
+let lastLookY = 0;
+const lookZone = $('lookZone');
+lookZone.addEventListener('pointerdown', function (event) {
+  lookPointer = event.pointerId;
+  lastLookX = event.clientX;
+  lastLookY = event.clientY;
+  lookZone.setPointerCapture(event.pointerId);
+});
+lookZone.addEventListener('pointermove', function (event) {
+  if (event.pointerId !== lookPointer) return;
+  const dx = event.clientX - lastLookX;
+  const dy = event.clientY - lastLookY;
+  lastLookX = event.clientX;
+  lastLookY = event.clientY;
+  applyLook(dx, dy, 0.0052);
+});
+function releaseLook() { lookPointer = null; }
+lookZone.addEventListener('pointerup', releaseLook);
+lookZone.addEventListener('pointercancel', releaseLook);
+
+function jump() {
+  if (!started || !player.onGround) return;
+  player.velocityY = 7.4;
+  player.onGround = false;
+}
+
+async function enterWorld() {
+  if (started) return;
+  started = true;
+  $('start').classList.add('hidden');
+  if (TOUCH && screen.orientation && screen.orientation.lock) {
+    try { await screen.orientation.lock('landscape'); } catch (error) { /* Browser may not permit orientation lock. */ }
+  } else if (!TOUCH && renderer.domElement.requestPointerLock) {
+    try { renderer.domElement.requestPointerLock(); } catch (error) { /* Pointer lock can be unavailable in previews. */ }
+  }
+  showToast('Selamat datang di Greenland!');
+}
+$('enterWorld').addEventListener('click', enterWorld);
+
+function drawMapBase() {
+  const canvas = $('miniMap');
+  const ctx = canvas.getContext('2d');
+  const image = ctx.createImageData(MAP_SIZE, MAP_SIZE);
+  for (let iz = 0; iz < MAP_SIZE; iz++) {
+    for (let ix = 0; ix < MAP_SIZE; ix++) {
+      const height = surfaceHeights[mapIndex(ix, iz)];
+      const shade = Math.min(30, height * 2);
+      const pixel = (iz * MAP_SIZE + ix) * 4;
+      image.data[pixel] = 88 + shade;
+      image.data[pixel + 1] = 125 + shade;
+      image.data[pixel + 2] = 63 + Math.floor(shade * 0.45);
+      image.data[pixel + 3] = 255;
+    }
+  }
+  const offscreen = document.createElement('canvas');
+  offscreen.width = offscreen.height = MAP_SIZE;
+  offscreen.getContext('2d').putImageData(image, 0, 0);
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(offscreen, 0, 0, canvas.width, canvas.height);
+}
+drawMapBase();
+let mapUpdateCounter = 0;
+function updateMapPlayer() {
+  const canvas = $('miniMap');
+  const ctx = canvas.getContext('2d');
+  drawMapBase();
+  const px = (player.x + HALF) / MAP_SIZE * canvas.width;
+  const py = (player.z + HALF) / MAP_SIZE * canvas.height;
+  ctx.fillStyle = '#f8ed75';
+  ctx.strokeStyle = '#26321f';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(px, py, 4.2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+}
+
+function updateStats(fps) {
+  $('stats').innerHTML = '<strong>GREENLAND</strong><br>FPS ' + fps + ' · MAP 80×80<br>X ' + player.x.toFixed(1) + ' · Z ' + player.z.toFixed(1);
+}
+let previousTime = performance.now();
+let frameCount = 0;
+let fpsElapsed = 0;
+let fpsValue = 0;
+let mapRefresh = 0;
+
+function gameLoop(now) {
+  requestAnimationFrame(gameLoop);
+  const dt = Math.min((now - previousTime) / 1000, 0.04);
+  previousTime = now;
+
+  if (started) {
+    const forward = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) - joystickY;
+    const strafe = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + joystickX;
+    const magnitude = Math.hypot(forward, strafe);
+    const normalizedForward = magnitude > 1 ? forward / magnitude : forward;
+    const normalizedStrafe = magnitude > 1 ? strafe / magnitude : strafe;
+    const speed = (keys.ShiftLeft || keys.ShiftRight ? 7.1 : 5.15) * dt;
+
+    // At yaw=0 the camera faces -Z: W must decrease Z, S must increase Z.
+    const moveX = (-Math.sin(yaw) * normalizedForward + Math.cos(yaw) * normalizedStrafe) * speed;
+    const moveZ = (-Math.cos(yaw) * normalizedForward - Math.sin(yaw) * normalizedStrafe) * speed;
+
+    if (moveX !== 0 && canMoveTo(player.x + moveX, player.z, player.y)) player.x += moveX;
+    if (moveZ !== 0 && canMoveTo(player.x, player.z + moveZ, player.y)) player.z += moveZ;
+
+    const groundY = surfaceAt(player.x, player.z);
+    player.velocityY -= 19.5 * dt;
+    player.y += player.velocityY * dt;
+    if (groundY > -50 && player.y <= groundY) {
+      player.y = groundY;
+      player.velocityY = 0;
+      player.onGround = true;
+    } else {
+      player.onGround = false;
+    }
+    camera.position.set(player.x, player.y + PLAYER_HEIGHT - 0.1, player.z);
+    camera.rotation.order = 'YXZ';
+    camera.rotation.set(pitch, yaw, 0);
+
+    updateTarget();
+    mapRefresh += dt;
+    if (mapRefresh > 0.18) { updateMapPlayer(); mapRefresh = 0; }
+  }
+
+  frameCount++;
+  fpsElapsed += dt;
+  if (fpsElapsed >= 0.6) {
+    fpsValue = Math.round(frameCount / fpsElapsed);
+    updateStats(fpsValue);
+    frameCount = 0;
+    fpsElapsed = 0;
+  }
+  renderer.render(scene, camera);
+}
+requestAnimationFrame(gameLoop);
+
+window.addEventListener('resize', function () {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.65));
+  drawMapBase();
+});
+window.__minelessDebug = {
+  getPlayer: function () { return { x: player.x, y: player.y, z: player.z, yaw: yaw }; },
+  getSelectedBlock: function () { return selectedBlock; },
+  getWorldSize: function () { return MAP_SIZE; },
+  getVoxelCount: function () { return worldVoxels.size; }
+};
+</script>
+</body>
+</html>
