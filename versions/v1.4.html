@@ -165,6 +165,7 @@ const worldVoxels = new Map();
 const surfaceHeights = new Int16Array(MAP_SIZE * MAP_SIZE);
 surfaceHeights.fill(-1);
 const instancedMeshes = {};
+const instanceLookup = new Map();
 const dynamicBlocks = [];
 const voxelGeometry = new THREE.BoxGeometry(1, 1, 1);
 
@@ -299,6 +300,7 @@ function createInstancedWorld() {
     const mesh = new THREE.InstancedMesh(voxelGeometry, blockMaterials[type], keys.length);
     mesh.userData.blockType = type;
     mesh.userData.voxelKeys = keys;
+    for (let i = 0; i < keys.length; i++) instanceLookup.set(keys[i], { mesh: mesh, index: i });
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     const object = new THREE.Object3D();
     for (let i = 0; i < keys.length; i++) {
@@ -382,9 +384,9 @@ camera.position.set(player.x, player.y + PLAYER_HEIGHT - 0.1, player.z);
 camera.rotation.order = 'YXZ';
 camera.rotation.set(pitch, yaw, 0);
 
-const raycaster = new THREE.Raycaster();
-raycaster.far = 7.5;
-const screenCenter = new THREE.Vector2(0, 0);
+const RAY_DISTANCE = 7.5;
+const rayOrigin = new THREE.Vector3();
+const rayDirection = new THREE.Vector3();
 const blockOutline = new THREE.LineSegments(
   new THREE.EdgesGeometry(new THREE.BoxGeometry(1.015, 1.015, 1.015)),
   new THREE.LineBasicMaterial({ color: 0xfff4bf, depthTest: true })
@@ -394,35 +396,73 @@ blockOutline.renderOrder = 4;
 scene.add(blockOutline);
 let currentTarget = null;
 
-function objectBlockInfo(hit) {
-  const object = hit.object;
-  if (object.isInstancedMesh) {
-    const key = object.userData.voxelKeys[hit.instanceId];
-    if (!key) return null;
+// Grid DDA ray traversal: precise voxel picking without scanning every block instance.
+function traceVoxelRay(maxDistance) {
+  camera.getWorldPosition(rayOrigin);
+  camera.getWorldDirection(rayDirection);
+  let cx = Math.floor(rayOrigin.x + 0.5);
+  let cy = Math.floor(rayOrigin.y + 0.5);
+  let cz = Math.floor(rayOrigin.z + 0.5);
+  const stepX = rayDirection.x > 0 ? 1 : rayDirection.x < 0 ? -1 : 0;
+  const stepY = rayDirection.y > 0 ? 1 : rayDirection.y < 0 ? -1 : 0;
+  const stepZ = rayDirection.z > 0 ? 1 : rayDirection.z < 0 ? -1 : 0;
+  const deltaX = stepX === 0 ? Infinity : Math.abs(1 / rayDirection.x);
+  const deltaY = stepY === 0 ? Infinity : Math.abs(1 / rayDirection.y);
+  const deltaZ = stepZ === 0 ? Infinity : Math.abs(1 / rayDirection.z);
+  let maxX = stepX > 0 ? ((cx + 0.5) - rayOrigin.x) / rayDirection.x : stepX < 0 ? ((cx - 0.5) - rayOrigin.x) / rayDirection.x : Infinity;
+  let maxY = stepY > 0 ? ((cy + 0.5) - rayOrigin.y) / rayDirection.y : stepY < 0 ? ((cy - 0.5) - rayOrigin.y) / rayDirection.y : Infinity;
+  let maxZ = stepZ > 0 ? ((cz + 0.5) - rayOrigin.z) / rayDirection.z : stepZ < 0 ? ((cz - 0.5) - rayOrigin.z) / rayDirection.z : Infinity;
+  let distance = 0;
+  const normal = new THREE.Vector3(0, 0, 0);
+
+  for (let steps = 0; steps < 96 && distance <= maxDistance; steps++) {
+    const key = voxelKey(cx, cy, cz);
     const voxel = worldVoxels.get(key);
-    if (!voxel) return null;
-    return { key: key, type: voxel.type, voxel: voxel, instanced: true, instanceId: hit.instanceId, object: object };
+    if (voxel) {
+      return {
+        key: key,
+        voxel: voxel,
+        point: rayOrigin.clone().addScaledVector(rayDirection, distance),
+        normal: normal.clone()
+      };
+    }
+    if (maxX <= maxY && maxX <= maxZ) {
+      distance = maxX;
+      maxX += deltaX;
+      cx += stepX;
+      normal.set(-stepX, 0, 0);
+    } else if (maxY <= maxZ) {
+      distance = maxY;
+      maxY += deltaY;
+      cy += stepY;
+      normal.set(0, -stepY, 0);
+    } else {
+      distance = maxZ;
+      maxZ += deltaZ;
+      cz += stepZ;
+      normal.set(0, 0, -stepZ);
+    }
   }
-  const key = object.userData.voxelKey;
-  if (!key) return null;
-  const voxel = worldVoxels.get(key);
-  if (!voxel) return null;
-  return { key: key, type: voxel.type, voxel: voxel, instanced: false, object: object };
+  return null;
 }
 function updateTarget() {
-  raycaster.setFromCamera(screenCenter, camera);
-  const targets = Object.values(instancedMeshes).concat(dynamicBlocks);
-  const hits = raycaster.intersectObjects(targets, false);
+  const hit = traceVoxelRay(RAY_DISTANCE);
   currentTarget = null;
   blockOutline.visible = false;
-  for (const hit of hits) {
-    const info = objectBlockInfo(hit);
-    if (!info) continue;
-    const position = keyParts(info.key);
+  if (hit) {
+    const position = keyParts(hit.key);
+    const lookup = instanceLookup.get(hit.key);
+    const info = {
+      key: hit.key,
+      type: hit.voxel.type,
+      voxel: hit.voxel,
+      instanced: !!lookup,
+      instanceId: lookup ? lookup.index : null,
+      object: lookup ? lookup.mesh : hit.voxel.dynamic
+    };
     blockOutline.position.set(position[0], position[1], position[2]);
     blockOutline.visible = true;
     currentTarget = { hit: hit, info: info };
-    break;
   }
   $('targetHint').textContent = currentTarget ? 'Blok: ' + blockNames[currentTarget.info.type] : 'Arahkan ke blok';
 }
@@ -456,17 +496,20 @@ function showToast(message) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(function () { $('toast').classList.remove('show'); }, 1450);
 }
-function updateWorldBlock(info, remove) {
-  if (info.instanced) {
+function updateWorldBlock(info) {
+  const lookup = instanceLookup.get(info.key);
+  if (lookup) {
     const hidden = new THREE.Object3D();
     hidden.position.set(0, -500, 0);
     hidden.scale.set(0, 0, 0);
     hidden.updateMatrix();
-    info.object.setMatrixAt(info.instanceId, hidden.matrix);
-    info.object.instanceMatrix.needsUpdate = true;
-  } else {
-    scene.remove(info.object);
-    const index = dynamicBlocks.indexOf(info.object);
+    lookup.mesh.setMatrixAt(lookup.index, hidden.matrix);
+    lookup.mesh.instanceMatrix.needsUpdate = true;
+    instanceLookup.delete(info.key);
+  } else if (info.voxel.dynamic) {
+    const object = info.voxel.dynamic;
+    scene.remove(object);
+    const index = dynamicBlocks.indexOf(object);
     if (index >= 0) dynamicBlocks.splice(index, 1);
   }
   worldVoxels.delete(info.key);
@@ -491,11 +534,11 @@ function blockAction(place) {
       showToast('Stok ' + blockNames[selectedBlock] + ' habis');
       return;
     }
-    if (!hit.face) return;
-    const normal = hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
-    const targetX = Math.round(hit.point.x + normal.x * 0.51);
-    const targetY = Math.round(hit.point.y + normal.y * 0.51);
-    const targetZ = Math.round(hit.point.z + normal.z * 0.51);
+    const normal = hit.normal;
+    if (!normal || (normal.x === 0 && normal.y === 0 && normal.z === 0)) return;
+    const targetX = position[0] + normal.x;
+    const targetY = position[1] + normal.y;
+    const targetZ = position[2] + normal.z;
     const key = voxelKey(targetX, targetY, targetZ);
     if (targetY < 0 || targetY > MAX_Y + 5 || worldVoxels.has(key)) {
       showToast('Ruang blok tidak kosong');
@@ -529,7 +572,7 @@ function blockAction(place) {
     updateTarget();
     return;
   }
-  updateWorldBlock(info, true);
+  updateWorldBlock(info);
   inventory[info.type] = (inventory[info.type] || 0) + 1;
   updateHotbar();
   showToast(blockNames[info.type] + ' dihancurkan');
@@ -706,6 +749,15 @@ function gameLoop(now) {
   const dt = Math.min((now - previousTime) / 1000, 0.04);
   previousTime = now;
 
+  frameCount++;
+  fpsElapsed += dt;
+  if (fpsElapsed >= 0.6) {
+    fpsValue = Math.round(frameCount / fpsElapsed);
+    updateStats(fpsValue);
+    frameCount = 0;
+    fpsElapsed = 0;
+  }
+
   if (started) {
     const forward = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) - joystickY;
     const strafe = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + joystickX;
@@ -741,14 +793,6 @@ function gameLoop(now) {
     if (mapRefresh > 0.18) { updateMapPlayer(); mapRefresh = 0; }
   }
 
-  frameCount++;
-  fpsElapsed += dt;
-  if (fpsElapsed >= 0.6) {
-    fpsValue = Math.round(frameCount / fpsElapsed);
-    updateStats(fpsValue);
-    frameCount = 0;
-    fpsElapsed = 0;
-  }
   renderer.render(scene, camera);
 }
 requestAnimationFrame(gameLoop);
