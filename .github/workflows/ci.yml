@@ -31,7 +31,6 @@ jobs:
           python3 - <<'PY'
           from html.parser import HTMLParser
           from pathlib import Path
-          import re
           import subprocess
           import tempfile
 
@@ -46,7 +45,8 @@ jobs:
               def handle_starttag(self, tag, attrs):
                   if tag.lower() == "script":
                       self.in_script = True
-                      self.external = any(k.lower() == "src" for k, _ in attrs)
+                      attr_map = {k.lower(): (v or "").lower() for k, v in attrs}
+                      self.external = "src" in attr_map or attr_map.get("type") == "importmap"
                       self.parts = []
 
               def handle_data(self, data):
@@ -68,7 +68,7 @@ jobs:
               parser.feed(file.read_text(encoding="utf-8"))
               for number, script in enumerate(parser.scripts, 1):
                   with tempfile.NamedTemporaryFile(
-                      mode="w", suffix=".js", encoding="utf-8"
+                      mode="w", suffix=".mjs", encoding="utf-8"
                   ) as temp:
                       temp.write(script)
                       temp.flush()
@@ -86,3 +86,28 @@ jobs:
               print(f"Checked inline scripts in {file}")
           print(f"JavaScript syntax check passed ({count} inline script(s)).")
           PY
+
+  browser-smoke:
+    name: Browser gameplay smoke test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install Playwright
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+
+      - name: Start local web server
+        run: |
+          python3 -m http.server 4173 --bind 127.0.0.1 >/tmp/mineless-http.log 2>&1 &
+          echo $! > /tmp/mineless-http.pid
+
+      - name: Run browser smoke test
+        run: node tests/smoke.mjs
