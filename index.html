@@ -66,7 +66,7 @@ select{width:100%;padding:8px;background:#343b36;color:white;border:2px solid #a
   </section>
 </main>
 <button class="skin-btn" id="skin" aria-label="Ganti karakter"><div class="avatar" id="avatar"><i class="head"></i><i class="body"></i><i class="legs"></i></div>CHANGE SKIN</button>
-<footer class="footer"><div>Version: v1.0.0<small>Latest Release - Auto Updated</small></div><div class="copyright">© 2026 MineLess<small>Created by MineLess Developer</small></div></footer>
+<footer class="footer"><div>Version: v1.4.0<small>Latest Release - Auto Updated</small></div><div class="copyright">© 2026 MineLess<small>Created by MineLess Developer</small></div></footer>
 <div class="overlay" id="settings" role="dialog" aria-modal="true" aria-labelledby="settingsTitle"><div class="dialog"><h2 id="settingsTitle">⚙ OPTIONS</h2>
   <label class="setting"><span>VOLUME</span><input id="volume" type="range" min="0" max="100" value="55"><output id="volumeOut">55%</output></label>
   <label class="setting"><span>FOV</span><select id="fov"><option value="70">70° — Normal</option><option value="80" selected>80° — Wide</option><option value="90">90° — Quake Pro</option><option value="100">100° — Extreme</option></select><output></output></label>
@@ -88,7 +88,7 @@ $('quit').onclick=()=>$('credits').classList.add('show');$('creditsBack').onclic
 $('skin').onclick=()=>{skinIndex=(skinIndex+1)%skins.length;document.documentElement.style.setProperty('--skin',skins[skinIndex][0]);document.documentElement.style.setProperty('--shirt',skins[skinIndex][1])};
 function closeLoading(){clearInterval(loadTimer);loadTimer=null;$('loading').classList.remove('show')}
 $('cancel').onclick=closeLoading;
-$('play').onclick=()=>{if(loadTimer)return;loadValue=0;$('bar').style.width='0%';$('percent').textContent='0%';$('loadText').textContent='Membangun medan...';$('loading').classList.add('show');const messages=['Membangun medan...','Menyiapkan blok...','Menempatkan awan...','Memuat dunia terbaru...'];loadTimer=setInterval(()=>{loadValue=Math.min(100,loadValue+Math.floor(7+Math.random()*12));$('bar').style.width=loadValue+'%';$('percent').textContent=loadValue+'%';$('loadText').textContent=messages[Math.min(3,Math.floor(loadValue/27))];if(loadValue>=100){clearInterval(loadTimer);loadTimer=null;$('loadText').textContent='Dunia siap!';setTimeout(()=>{window.location.href='./versions/v1.3.html'},500)}},180)};
+$('play').onclick=()=>{if(loadTimer)return;loadValue=0;$('bar').style.width='0%';$('percent').textContent='0%';$('loadText').textContent='Membangun medan...';$('loading').classList.add('show');const messages=['Membangun medan...','Menyiapkan blok...','Menempatkan awan...','Memuat dunia terbaru...'];loadTimer=setInterval(()=>{loadValue=Math.min(100,loadValue+Math.floor(7+Math.random()*12));$('bar').style.width=loadValue+'%';$('percent').textContent=loadValue+'%';$('loadText').textContent=messages[Math.min(3,Math.floor(loadValue/27))];if(loadValue>=100){clearInterval(loadTimer);loadTimer=null;$('loadText').textContent='Dunia siap!';setTimeout(()=>{window.location.href='./versions/v1.4.html'},500)}},180)};
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeLoading();$('settings').classList.remove('show');$('credits').classList.remove('show')}});
 const canvas=$('world'),ctx=canvas.getContext('2d');let w=0,h=0,dpr=1,offset=0,last=0;
 function resize(){dpr=Math.min(devicePixelRatio||1,2);w=innerWidth;h=innerHeight;canvas.width=Math.floor(w*dpr);canvas.height=Math.floor(h*dpr);ctx.setTransform(dpr,0,0,dpr,0,0)}
