@@ -15,12 +15,27 @@ function assert(condition, message) {
   if (!condition) throw new Error(message);
 }
 
+async function waitForFrames(page, label) {
+  try {
+    await page.waitForFunction(() => window.__minelessDebug?.getFrameTotal?.() >= 8, null, { timeout: 20000 });
+  } catch (error) {
+    const state = await page.evaluate(() => ({
+      stats: document.querySelector('#stats')?.textContent,
+      debug: typeof window.__minelessDebug,
+      worldSize: window.__minelessDebug?.getWorldSize?.(),
+      frames: window.__minelessDebug?.getFrameTotal?.(),
+      pageTitle: document.title
+    }));
+    throw new Error(label + ' render loop did not advance: ' + JSON.stringify(state) + '; ' + error.message);
+  }
+}
+
 async function checkNoRuntimeErrors(errors, label) {
   if (errors.length) throw new Error(label + ' browser runtime errors: ' + errors.join(' | '));
 }
 
 try {
-  // Mobile landscape: verify orientation-aware controls and touch hotbar.
+  // Mobile landscape: main menu, settings, panorama, and touch controls.
   const mobile = await browser.newPage({
     viewport: { width: 844, height: 390 },
     deviceScaleFactor: 1,
@@ -34,21 +49,30 @@ try {
     timeout: 60000
   });
   await mobile.waitForSelector('#gameCanvas', { timeout: 20000 });
-  await mobile.waitForFunction(() => window.__minelessDebug?.getWorldSize() === 80, null, { timeout: 20000 });
+  await mobile.waitForFunction(() => window.__minelessDebug?.getWorldSize() === 128, null, { timeout: 20000 });
+  await waitForFrames(mobile, 'Mobile');
+  assert(await mobile.locator('#start').isVisible(), 'Main menu is not visible on initial load.');
+  const orbitBefore = await mobile.evaluate(() => window.__minelessDebug.getMenuOrbitAngle());
+  await mobile.waitForTimeout(400);
+  const orbitAfter = await mobile.evaluate(() => window.__minelessDebug.getMenuOrbitAngle());
+  assert(orbitAfter > orbitBefore, 'Live voxel panorama camera is not orbiting.');
+
+  await mobile.locator('#openSettings').click();
+  assert(await mobile.locator('#settingsOverlay').isVisible(), 'Settings overlay did not open.');
+  await mobile.locator('#renderDistanceSlider').evaluate(el => {
+    el.value = '3';
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  assert(await mobile.evaluate(() => window.__minelessDebug.getRenderDistanceChunks()) === 3, 'Render distance setting did not update.');
+  await mobile.locator('#mouseSensitivitySlider').evaluate(el => {
+    el.value = '1.4';
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  assert(Math.abs(await mobile.evaluate(() => window.__minelessDebug.getMouseSensitivity()) - 1.4) < 0.01, 'Mouse sensitivity setting did not update.');
+  await mobile.locator('#closeSettings').click();
   await mobile.locator('#enterWorld').click();
-  await mobile.waitForFunction(() => document.querySelector('#start')?.classList.contains('hidden'), null, { timeout: 5000 });
-  try {
-    await mobile.waitForFunction(() => document.querySelector('#stats')?.textContent.includes('FPS'), null, { timeout: 15000 });
-  } catch (error) {
-    const state = await mobile.evaluate(() => ({
-      stats: document.querySelector('#stats')?.textContent,
-      started: document.querySelector('#start')?.classList.contains('hidden'),
-      debug: typeof window.__minelessDebug,
-      worldSize: window.__minelessDebug?.getWorldSize?.(),
-      frames: window.__minelessDebug?.getFrameTotal?.()
-    }));
-    throw new Error('Mobile render loop did not update FPS. State=' + JSON.stringify(state) + '; pageErrors=' + mobileErrors.join(' | ') + '; original=' + error.message);
-  }
+  await mobile.waitForFunction(() => window.__minelessDebug?.isStarted() === true, null, { timeout: 5000 });
+  await waitForFrames(mobile, 'Mobile gameplay');
 
   for (const selector of ['#joystickPad', '#lookZone', '#touchActions', '#breakBtn', '#placeBtn', '#jumpBtn', '#hotbar', '[data-type="grass"]', '[data-type="dirt"]', '[data-type="stone"]', '[data-type="wood"]', '[data-type="leaves"]']) {
     const visible = await mobile.locator(selector).evaluate(el => {
@@ -62,9 +86,9 @@ try {
   assert(await mobile.locator('[data-type="dirt"]').getAttribute('aria-pressed') === 'true', 'Touch hotbar selection failed.');
   assert(await mobile.evaluate(() => window.__minelessDebug.getVoxelCount()) > 20000, 'Expanded world voxel count is unexpectedly small.');
   await checkNoRuntimeErrors(mobileErrors, 'Mobile');
-  console.log('PASS: mobile landscape world loads, expanded map builds, touch controls render, and hotbar selection works.');
+  console.log('PASS: mobile menu panorama, settings, expanded voxel world, and landscape controls work.');
 
-  // Desktop: verify keyboard selection and that W moves forward toward -Z.
+  // Desktop: movement direction, mouse lock, pause/resume, and back-to-menu.
   const desktop = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   const desktopErrors = [];
   desktop.on('pageerror', error => desktopErrors.push(error.message));
@@ -73,10 +97,11 @@ try {
     timeout: 60000
   });
   await desktop.waitForSelector('#gameCanvas', { timeout: 20000 });
-  await desktop.waitForFunction(() => window.__minelessDebug?.getWorldSize() === 80, null, { timeout: 20000 });
+  await desktop.waitForFunction(() => window.__minelessDebug?.getWorldSize() === 128, null, { timeout: 20000 });
+  await waitForFrames(desktop, 'Desktop menu');
   await desktop.locator('#enterWorld').click();
-  await desktop.waitForFunction(() => document.querySelector('#start')?.classList.contains('hidden'), null, { timeout: 5000 });
-  await desktop.waitForFunction(() => document.querySelector('#stats')?.textContent.includes('FPS'), null, { timeout: 15000 });
+  await desktop.waitForFunction(() => window.__minelessDebug?.isStarted() === true, null, { timeout: 5000 });
+  await waitForFrames(desktop, 'Desktop gameplay');
 
   await desktop.keyboard.down('Digit2');
   await desktop.keyboard.up('Digit2');
@@ -89,8 +114,20 @@ try {
   const after = await desktop.evaluate(() => window.__minelessDebug.getPlayer());
   assert(after.z < before.z - 0.5, 'Forward movement is reversed or not moving: before Z=' + before.z + ', after Z=' + after.z);
   assert(after.x > before.x - 0.3 && after.x < before.x + 0.3, 'Forward movement unexpectedly drifted sideways.');
+
+  await desktop.keyboard.press('Escape');
+  await desktop.waitForFunction(() => window.__minelessDebug?.isPaused() === true, null, { timeout: 5000 });
+  assert(await desktop.locator('#pauseMenu').isVisible(), 'Pause menu did not open after Escape.');
+  await desktop.locator('#resumeGame').click();
+  await desktop.waitForFunction(() => window.__minelessDebug?.isPaused() === false, null, { timeout: 5000 });
+
+  await desktop.keyboard.press('Escape');
+  await desktop.waitForFunction(() => window.__minelessDebug?.isPaused() === true, null, { timeout: 5000 });
+  await desktop.locator('#backToMenu').click();
+  await desktop.waitForFunction(() => window.__minelessDebug?.isStarted() === false, null, { timeout: 5000 });
+  assert(await desktop.locator('#start').isVisible(), 'Back to Menu did not return to the main menu.');
   await checkNoRuntimeErrors(desktopErrors, 'Desktop');
-  console.log('PASS: desktop world starts, hotbar keys work, and W moves forward along -Z.');
+  console.log('PASS: desktop forward movement, pause/resume, and back-to-menu flow work.');
 } finally {
   await browser.close();
 }
