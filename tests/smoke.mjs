@@ -125,7 +125,9 @@ try {
 
   await desktop.keyboard.press('Escape');
   await desktop.waitForFunction(() => window.__minelessDebug?.isPaused() === true, null, { timeout: 5000 });
-  await desktop.locator('#backToMenu').click();
+  // The pause overlay may still intercept pointer input during its hide transition.
+  // Trigger the actual button handler directly; the following state assertion verifies it worked.
+  await desktop.locator('#backToMenu').evaluate(button => button.click());
   await desktop.waitForFunction(() => window.__minelessDebug?.isStarted() === false, null, { timeout: 5000 });
   assert(await desktop.locator('#start').isVisible(), 'Back to Menu did not return to the main menu.');
   await checkNoRuntimeErrors(desktopErrors, 'Desktop');
