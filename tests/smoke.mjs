@@ -37,7 +37,18 @@ try {
   await mobile.waitForFunction(() => window.__minelessDebug?.getWorldSize() === 80, null, { timeout: 20000 });
   await mobile.locator('#enterWorld').click();
   await mobile.waitForFunction(() => document.querySelector('#start')?.classList.contains('hidden'), null, { timeout: 5000 });
-  await mobile.waitForFunction(() => document.querySelector('#stats')?.textContent.includes('FPS'), null, { timeout: 15000 });
+  try {
+    await mobile.waitForFunction(() => document.querySelector('#stats')?.textContent.includes('FPS'), null, { timeout: 15000 });
+  } catch (error) {
+    const state = await mobile.evaluate(() => ({
+      stats: document.querySelector('#stats')?.textContent,
+      started: document.querySelector('#start')?.classList.contains('hidden'),
+      debug: typeof window.__minelessDebug,
+      worldSize: window.__minelessDebug?.getWorldSize?.(),
+      frames: window.__minelessDebug?.getFrameTotal?.()
+    }));
+    throw new Error('Mobile render loop did not update FPS. State=' + JSON.stringify(state) + '; pageErrors=' + mobileErrors.join(' | ') + '; original=' + error.message);
+  }
 
   for (const selector of ['#joystickPad', '#lookZone', '#touchActions', '#breakBtn', '#placeBtn', '#jumpBtn', '#hotbar', '[data-type="grass"]', '[data-type="dirt"]', '[data-type="stone"]', '[data-type="wood"]', '[data-type="leaves"]']) {
     const visible = await mobile.locator(selector).evaluate(el => {
