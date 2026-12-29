@@ -47,6 +47,7 @@ try {
   await desktop.waitForSelector('canvas', { timeout: 20000 });
   await desktop.locator('#play').click();
   await desktop.waitForFunction(() => document.querySelector('#start')?.style.display === 'none', null, { timeout: 5000 });
+  await desktop.waitForFunction(() => document.querySelector('#stats')?.textContent.includes('FPS'), null, { timeout: 15000 });
   await desktop.keyboard.down('Digit2');
   await desktop.keyboard.up('Digit2');
   const dirtSelected = await desktop.locator('[data-block="dirt"]').getAttribute('aria-pressed');
@@ -56,7 +57,6 @@ try {
   await desktop.keyboard.down('W');
   await desktop.waitForTimeout(150);
   await desktop.keyboard.up('W');
-  await desktop.waitForFunction(() => document.querySelector('#stats')?.textContent.includes('FPS'), null, { timeout: 15000 });
   await checkNoRuntimeErrors(desktop, desktopErrors, 'Desktop');
   console.log('PASS: desktop world loads, starts, accepts WASD and Space input, and updates FPS.');
 } finally {
