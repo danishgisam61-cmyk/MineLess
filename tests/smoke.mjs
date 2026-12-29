@@ -19,19 +19,21 @@ try {
   });
   const mobileErrors = [];
   mobile.on('pageerror', error => mobileErrors.push(error.message));
-  await mobile.goto('http://127.0.0.1:4173/versions/v1.1.html', { waitUntil: 'networkidle', timeout: 60000 });
+  await mobile.goto('http://127.0.0.1:4173/versions/v1.2.html', { waitUntil: 'networkidle', timeout: 60000 });
   await mobile.waitForSelector('canvas', { timeout: 20000 });
   await mobile.locator('#play').click();
   await mobile.waitForFunction(() => document.querySelector('#start')?.style.display === 'none', null, { timeout: 5000 });
   await mobile.waitForFunction(() => document.querySelector('#stats')?.textContent.includes('FPS'), null, { timeout: 15000 });
 
-  for (const selector of ['#stick', '#look', '#jump']) {
+  for (const selector of ['#stick', '#look', '#jump', '#break', '#place']) {
     const visible = await mobile.locator(selector).evaluate(el => {
       const style = getComputedStyle(el);
       return style.display !== 'none' && style.visibility !== 'hidden';
     });
     if (!visible) throw new Error('Mobile control is not visible: ' + selector);
   }
+  await mobile.locator('#break').dispatchEvent('pointerdown', { pointerId: 2, pointerType: 'touch', isPrimary: true });
+  await mobile.locator('#place').dispatchEvent('pointerdown', { pointerId: 3, pointerType: 'touch', isPrimary: true });
   await mobile.locator('#jump').dispatchEvent('pointerdown', { pointerId: 1, pointerType: 'touch', isPrimary: true });
   await checkNoRuntimeErrors(mobile, mobileErrors, 'Mobile');
   console.log('PASS: mobile world loads, renders WebGL, starts, updates FPS, and exposes touch controls.');
@@ -40,7 +42,7 @@ try {
   const desktop = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   const desktopErrors = [];
   desktop.on('pageerror', error => desktopErrors.push(error.message));
-  await desktop.goto('http://127.0.0.1:4173/versions/v1.1.html', { waitUntil: 'networkidle', timeout: 60000 });
+  await desktop.goto('http://127.0.0.1:4173/versions/v1.2.html', { waitUntil: 'networkidle', timeout: 60000 });
   await desktop.waitForSelector('canvas', { timeout: 20000 });
   await desktop.locator('#play').click();
   await desktop.waitForFunction(() => document.querySelector('#start')?.style.display === 'none', null, { timeout: 5000 });
